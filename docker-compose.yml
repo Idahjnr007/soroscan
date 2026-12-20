@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:19-alpine
     container_name: soroscan-db
     environment:
       POSTGRES_DB: soroscan
@@ -19,7 +19,7 @@ services:
       - soroscan-network
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: soroscan-redis
     ports:
       - "${REDIS_PORT:-6380}:6379"
