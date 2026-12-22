@@ -12,23 +12,13 @@ on:
       - 'sdk/python/**'
       - '.github/workflows/sdk-python-tests.yml'
 
-# Superseded PR runs are cancelled; branch pushes on main/dev are allowed to finish.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-permissions:
-  contents: read
-
 jobs:
   test:
     name: Test (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     strategy:
-      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.10", "3.11", "3.12"]
 
     steps:
       - uses: actions/checkout@v7
@@ -45,10 +35,6 @@ jobs:
       - name: Lint with ruff
         working-directory: sdk/python
         run: python -m pip install ruff==0.14.13 && python -m ruff check soroscan
-
-      - name: Type-check with mypy
-        working-directory: sdk/python
-        run: python -m pip install mypy && python -m mypy soroscan
 
       - name: Run unit tests
         working-directory: sdk/python

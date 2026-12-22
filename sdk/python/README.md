@@ -7,7 +7,7 @@ Official Python client for the [SoroScan API](https://soroscan.io) - Stellar/Sor
 - **Full API Coverage**: All SoroScan REST endpoints supported
 - **Sync & Async**: Both synchronous and async clients via `httpx`
 - **Type Safe**: 100% type hints with Pydantic v2 models
-- **Python 3.11+**: Modern Python with full type checking support
+- **Python 3.10+**: Modern Python with full type checking support
 - **Production Ready**: Comprehensive error handling and validation
 
 ## Installation
@@ -885,7 +885,7 @@ ruff format soroscan/
 
 ## Requirements
 
-- Python 3.11+
+- Python 3.10+
 - httpx >= 0.27.0
 - pydantic >= 2.0.0
 

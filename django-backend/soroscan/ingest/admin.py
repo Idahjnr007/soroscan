@@ -11,7 +11,6 @@ from django.utils.dateparse import parse_datetime
 from django.utils.html import format_html
 import csv
 import json
-import logging
 from datetime import datetime, timedelta
 import requests as http_requests
 
@@ -63,8 +62,6 @@ from .models import (
 )
 from .tasks import backfill_contract_events, dispatch_webhook
 
-logger = logging.getLogger(__name__)
-
 
 class BackfillActionForm(ActionForm):
     from_ledger = forms.IntegerField(min_value=1, required=False, label="From ledger")
@@ -82,8 +79,7 @@ class AdminAuditMixin:
             first = forwarded.split(",", maxsplit=1)[0].strip()
             if first:
                 return first
-        # "0.0.0.0" here is a placeholder IP value for audit rows, not a bind
-        return request.META.get("REMOTE_ADDR") or "0.0.0.0"  # nosec B104 # audit placeholder IP value, not a socket bind
+        return request.META.get("REMOTE_ADDR") or "0.0.0.0"
 
     def _normalize_changes(self, message):
         if isinstance(message, (dict, list)):
@@ -1052,25 +1048,12 @@ class WebhookDeadLetterAdmin(AdminAuditMixin, admin.ModelAdmin):
         from soroscan.ingest.tasks import replay_dead_letter
 
         queued = 0
-        failed = 0
         for dlq_entry in queryset.filter(resolved=False).select_related("subscription", "event"):
             if dlq_entry.event is None:
                 continue
-            try:
-                replay_dead_letter.delay(dlq_entry.id)
-                queued += 1
-            except Exception:
-                failed += 1
-                logger.warning(
-                    "Failed to queue replay for dead-letter entry %s",
-                    dlq_entry.id,
-                    exc_info=True,
-                    extra={"dead_letter_id": dlq_entry.id},
-                )
-        message = f"Queued {queued} dead-letter replays."
-        if failed:
-            message += f" Failed to queue {failed}."
-        self.message_user(request, message)
+            replay_dead_letter.delay(dlq_entry.id)
+            queued += 1
+        self.message_user(request, f"Queued {queued} dead-letter replays.")
 
     @admin.action(description="Mark selected entries as resolved")
     def mark_resolved(self, request, queryset):

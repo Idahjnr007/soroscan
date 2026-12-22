@@ -212,9 +212,7 @@ class ThrottledGraphQLView(GraphQLView):
                     try:
                         cache_hits_total.labels(cache_type="graphql").inc()
                     except Exception:
-                        logger.debug(
-                            "Failed to increment GraphQL cache-hit metric.", exc_info=True
-                        )
+                        pass
                     response = JsonResponse(cached_payload, safe=False)
                     response["X-Cache"] = "HIT"
                     if complexity_result is not None:
@@ -228,9 +226,7 @@ class ThrottledGraphQLView(GraphQLView):
                     from soroscan.ingest.metrics import cache_misses_total  # noqa: PLC0415
                     cache_misses_total.labels(cache_type="graphql").inc()
                 except Exception:
-                    logger.debug(
-                        "Failed to increment GraphQL cache-miss metric.", exc_info=True
-                    )
+                    pass
 
                 if getattr(response, "status_code", 500) == 200 and hasattr(response, "content"):
                     try:

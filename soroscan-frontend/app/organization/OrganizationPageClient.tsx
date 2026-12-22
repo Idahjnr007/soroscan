@@ -49,7 +49,6 @@ export default function OrganizationPageClient() {
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const [memberToRemove, setMemberToRemove] = React.useState<TeamMember | null>(null);
   const [removing, setRemoving] = React.useState(false);
-  const [actionError, setActionError] = React.useState<string | null>(null);
   const [tick, setTick] = React.useState(0);
 
   const refresh = React.useCallback(() => {
@@ -89,13 +88,10 @@ export default function OrganizationPageClient() {
   const handleConfirmRemove = () => {
     if (!organization || !memberToRemove) return;
     setRemoving(true);
-    setActionError(null);
     try {
       removeTeamMember(organization.id, memberToRemove.id);
       setMemberToRemove(null);
       refresh();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to remove member");
     } finally {
       setRemoving(false);
     }
@@ -211,7 +207,6 @@ export default function OrganizationPageClient() {
               }}
             />
           ) : null}
-          {actionError ? <p role="alert">{actionError}</p> : null}
         </div>
       </div>
 

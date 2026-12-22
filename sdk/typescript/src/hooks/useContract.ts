@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@apollo/client";
 
 import { GET_CONTRACT } from "./graphql.js";
 import {

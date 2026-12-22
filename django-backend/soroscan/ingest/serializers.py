@@ -33,7 +33,6 @@ from .services.event_dedup import ALLOWED_DEDUP_FIELDS
 from .url_safety import UnsafeOutboundURL, check_outbound_url
 
 _CONTRACT_ID_RE = re.compile(r"^C[A-Z2-7]{55}$")
-_ACCOUNT_ADDRESS_RE = re.compile(r"^G[A-Z2-7]{55}$")
 _STELLAR_ADDRESS_RE = re.compile(r"^[GC][A-Z2-7]{55}$")
 _SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 _VALID_NETWORKS = {choice[0] for choice in TrackedContract.Network.choices}
@@ -42,17 +41,6 @@ try:  # pragma: no cover - import path depends on installed extras
     from stellar_sdk import StrKey as _StellarStrKey
 except Exception:  # pragma: no cover
     _StellarStrKey = None
-
-
-def _is_valid_account_address(value):
-    if not isinstance(value, str):
-        return False
-    if _StellarStrKey is not None:
-        try:
-            return bool(_StellarStrKey.is_valid_ed25519_public_key(value))
-        except Exception:
-            return False
-    return bool(_ACCOUNT_ADDRESS_RE.fullmatch(value))
 
 
 def _is_valid_contract_address(value):
@@ -300,8 +288,6 @@ class TrackedContractSerializer(serializers.ModelSerializer):
             "alias",
             "description",
             "network",
-            "contract_type",
-            "creator",
             "abi_schema",
             "json_schema",
             "is_active",
@@ -816,17 +802,6 @@ class RecordEventRequestSerializer(serializers.Serializer):
         if not _SHA256_HEX_RE.fullmatch(value):
             raise serializers.ValidationError("Must be exactly 64 hexadecimal characters.")
         return value.lower()
-
-
-class RecordEventsBatchRequestSerializer(serializers.Serializer):
-    """Serializer for SC-29 batch event recording (1 to 25 events)."""
-
-    events = serializers.ListField(
-        child=RecordEventRequestSerializer(),
-        min_length=1,
-        max_length=25,
-        help_text="List of 1 to 25 events to record in a single transaction",
-    )
 
 
 class AddIndexerRequestSerializer(serializers.Serializer):

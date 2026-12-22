@@ -11,9 +11,8 @@
     "moduleResolution": "node",
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "jsx": "preserve",
-    "types": ["node", "react", "react-dom", "jest"],
-    "incremental": true,
+    "jsx": "react-jsx",
+    "typeRoots": ["../soroscan-frontend/node_modules/@types", "../node_modules/@types"],
     "paths": {
       "@/*": ["./src/*"]
     }

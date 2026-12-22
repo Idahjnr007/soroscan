@@ -32,7 +32,6 @@ __all__ = [
     "alert_rules_evaluated_total",
     "alert_deduplicated_total",
     "remediation_rules_evaluated_total",
-    "remediation_alert_deliveries_total",
     "archive_events_total",
     "ledgers_scanned_total",
     "events_rate_limited_total",
@@ -231,13 +230,6 @@ remediation_rules_evaluated_total = _get_or_create(
     "soroscan_remediation_rules_evaluated_total",
     "Number of remediation-rule cycle outcomes",
     ["outcome"],
-)
-
-remediation_alert_deliveries_total = _get_or_create(
-    Counter,
-    "soroscan_remediation_alert_deliveries_total",
-    "Remediation alert deliveries by outcome",
-    ["status"],
 )
 
 archive_events_total = _get_or_create(

@@ -14,8 +14,7 @@ contributor-focused checklist and workflow, see the
 
 SoroScan SDKs share the same API contract and follow a thin-client design:
 
-- **Thin API clients** over stable REST endpoints (`/api/ingest/contracts/`, `/api/ingest/events/`,
-  `/api/ingest/webhooks/`, etc.).
+- **Thin API clients** over stable REST endpoints (`/api/contracts/`, `/api/events/`, `/api/webhooks/`, etc.).
 - **Typed request/response models** generated from API schemas when possible (Pydantic v2 in Python, TypeScript
   interfaces).
 - **Shared behavior** across SDKs: auth, retries, pagination, and error mapping.
@@ -67,7 +66,7 @@ Keep naming resource-centric and consistent with existing methods (see `soroscan
 ```python
 # Python — synchronous
 def get_contract_stats(self, contract_id: str) -> ContractStats:
-    url = urljoin(self.base_url, f"/api/ingest/contracts/{contract_id}/stats/")
+    url = urljoin(self.base_url, f"/api/contracts/{contract_id}/stats/")
     response = self._client.get(url, headers=self._get_headers())
     data = self._handle_response(response)
     return ContractStats.model_validate(data)
@@ -83,7 +82,7 @@ events = (client.events()
 ```typescript
 // TypeScript
 async getContractStats({ contractId }: { contractId: string }): Promise<ContractStats> {
-  const res = await fetch(`${this.baseUrl}/api/ingest/contracts/${contractId}/stats/`, {
+  const res = await fetch(`${this.baseUrl}/api/contracts/${contractId}/stats/`, {
     headers: this.getHeaders(),
   });
   return this.handleResponse(res) as Promise<ContractStats>;

@@ -47,36 +47,6 @@ docker-compose ps
 
 Visit `http://localhost:3000` to access the dashboard.
 
-## Building Images
-
-The backend `django-backend/Dockerfile` is a multi-stage build with two targets:
-
-- **`dev`** (default) — includes build tools, test dependencies from `requirements.txt`, and
-  defaults to `python manage.py runserver`. `docker-compose.yml` builds this target explicitly
-  with `target: dev`.
-- **`production`** — builds wheels for runtime dependencies only (`requirements-prod.txt`),
-  installs only `libpq5` in the final stage, runs as the non-root `django` user, defaults to
-  `gunicorn soroscan.wsgi:application`, and defines a `HEALTHCHECK` against `/health/`.
-
-Build each target directly:
-
-```bash
-# Development image (also the default when no target is given)
-docker build --target dev -t soroscan-backend:dev django-backend
-
-# Production image (no compilers or test packages)
-docker build --target production -t soroscan-backend:prod django-backend
-```
-
-Run the production image:
-
-```bash
-docker run --rm -p 8000:8000 --env-file django-backend/.env soroscan-backend:prod
-```
-
-The Compose backend services always use the `dev` target via `target: dev`, so
-`docker compose up --build` continues to mount the source tree and run the development server.
-
 ## Management Commands
 
 ### Run Migrations

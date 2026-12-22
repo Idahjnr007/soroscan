@@ -50,13 +50,13 @@ Events can be restored from S3 at any time via the REST API.
 
 Retention is controlled by `DataRetentionPolicy` records in the database.
 
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `contract` | FK / null | `null` | `null` = global default; set to a `TrackedContract` for a per-contract override |
-| `retention_days` | integer | `365` | Events older than this many days are eligible for archival |
-| `archive_enabled` | boolean | `True` | When `False`, events are deleted without uploading to S3 |
-| `s3_bucket` | string | — | Target S3 bucket name |
-| `s3_prefix` | string | `soroscan/archives/` | Key prefix inside the bucket |
+| Field            | Type     | Default                    | Description |
+|------------------|----------|----------------------------|-------------|
+| `contract`       | FK / null | `null`                    | `null` = global default; set to a `TrackedContract` for a per-contract override |
+| `retention_days` | integer  | `365`                      | Events older than this many days are eligible for archival |
+| `archive_enabled`| boolean  | `True`                     | When `False`, events are deleted without uploading to S3 |
+| `s3_bucket`      | string   | —                          | Target S3 bucket name |
+| `s3_prefix`      | string   | `soroscan/archives/`       | Key prefix inside the bucket |
 
 ---
 
@@ -188,7 +188,7 @@ s3://my-soroscan-archives/soroscan/archives/global/batch_2_1_1700086400.json.gz
 ### Batch Size and Limits
 
 | Parameter | Value |
-| ----------- | ------- |
+|-----------|-------|
 | Events per batch | 10 000 |
 | Maximum compressed object size | 100 MB |
 | Objects larger than 100 MB | Logged as a warning; uploaded as-is (splitting not yet supported) |
@@ -254,7 +254,7 @@ Authorization: Bearer <access_token>
 ### Request
 
 ```
-POST /api/ingest/events/restore-archive/
+POST /api/events/restore-archive/
 Content-Type: application/json
 ```
 
@@ -269,7 +269,7 @@ Body:
 Alternatively, pass `batch_id` as a query parameter:
 
 ```
-POST /api/ingest/events/restore-archive/?batch_id=42
+POST /api/events/restore-archive/?batch_id=42
 ```
 
 `batch_id` is the integer primary key of an `ArchivedEventBatch` record. Find
@@ -341,7 +341,7 @@ re-downloading from S3. Rows that already exist in PostgreSQL are skipped
 Every restore creates an `ArchivalAuditLog` entry:
 
 | Field | Value |
-| ------- | ------- |
+|-------|-------|
 | `action` | `restore` |
 | `batch` | FK to the restored `ArchivedEventBatch` |
 | `policy` | FK to the owning `DataRetentionPolicy` |
@@ -375,7 +375,7 @@ LIMIT 50;
 The `archive_old_events` task emits the following Prometheus counter:
 
 | Metric | Labels | Description |
-| -------- | -------- | ------------- |
+|--------|--------|-------------|
 | `archive_events_total` | `outcome=archived` | Events successfully written to S3 |
 | `archive_events_total` | `outcome=deleted` | Rows deleted from PostgreSQL |
 | `archive_events_total` | `outcome=error` | Batches that failed with an exception |

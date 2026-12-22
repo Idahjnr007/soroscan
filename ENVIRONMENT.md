@@ -45,17 +45,6 @@ cache, Channels, and Celery services.
 
 Accepted Boolean values include `True`/`False`, `true`/`false`, `1`/`0`, and `yes`/`no`.
 
-## Deployment security configuration
-
-TLS terminates at the ingress/reverse proxy (see `k8s/ingress.yaml`); Django is reached over plain HTTP behind that proxy. These settings feed `manage.py check --deploy` (issue #2111).
-
-| Variable                | Type            | Required | Default                                     | Description                                                                                                                                          |
-| ----------------------- | --------------- | -------: | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SESSION_COOKIE_SECURE` | Boolean         |       No | `not DEBUG`                                 | Send session cookies only over HTTPS. Enabled automatically when `DEBUG` is off; set `False` only for plain-HTTP environments.                        |
-| `CSRF_COOKIE_SECURE`    | Boolean         |       No | `not DEBUG`                                 | Send CSRF cookies only over HTTPS. Same opt-out as `SESSION_COOKIE_SECURE`.                                                                          |
-| `SECURE_HSTS_SECONDS`   | Integer seconds |       No | `3600` when `DEBUG=False`, else `0`         | HTTP Strict Transport Security max-age advertised to browsers over TLS. Set `31536000` (one year) for long-lived production domains, `0` to disable.   |
-| `SECURE_SSL_REDIRECT`   | Boolean         |       No | `False`                                     | Django-level HTTP→HTTPS redirect. Off by default because the redirect is enforced by the TLS-terminating proxy; enable when Django serves TLS directly. |
-
 ## Database and connection-pool configuration
 
 | Variable                    | Type            | Required | Default            | Description                                                                         |

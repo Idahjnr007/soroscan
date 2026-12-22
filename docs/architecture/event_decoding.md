@@ -226,11 +226,11 @@ records the result in `signature_status`.
 ### Via the REST API
 
 ```bash
-curl -X PATCH https://api.soroscan.io/api/ingest/contracts/C.../ \
+curl -X POST https://api.soroscan.io/api/contracts/C.../abi/ \
   -H "Authorization: ApiKey <your-key>" \
   -H "Content-Type: application/json" \
   -d '{
-    "abi_schema": [
+    "abi_json": [
       {
         "name": "transfer",
         "fields": [

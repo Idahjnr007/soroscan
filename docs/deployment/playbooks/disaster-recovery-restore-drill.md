@@ -24,7 +24,7 @@ let the application repopulate caches; replay queued webhook deliveries if
 needed.
 
 | Data set | Backup mechanism | Cadence | Default retention | RPO target | RTO target |
-| ---------- | ------------------ | --------- | ------------------- | ------------ | ------------ |
+|----------|------------------|---------|-------------------|------------|------------|
 | PostgreSQL | `pg_dump` CronJob (`k8s/backup-cronjob.yaml`) | Daily at 02:00 UTC | 30 days | 24 hours | 60 minutes |
 | PostgreSQL PITR | WAL archiving (`scripts/backup/wal_archive.sh`) | Continuous | Same as S3 lifecycle | 15 minutes | 60 minutes |
 | Contract registry | `python manage.py backup_contracts` | Daily (recommended cron) | 30 days | 24 hours | 30 minutes |
@@ -74,7 +74,7 @@ that the restore drill measures the actual RTO/RPO instead of assuming them.
 - Stored at `s3://<bucket>/<s3_prefix>/<contract_slug>/batch_*.json.gz`.
 - Produced by the `archive_old_events` Celery task and tracked in
   `ArchivedEventBatch`.
-- Restore a batch with `POST /api/ingest/events/restore-archive/` after the database is
+- Restore a batch with `POST /api/events/restore-archive/` after the database is
   back online. See [`DATA_RETENTION.md`](../../operations/DATA_RETENTION.md).
 
 ### Verification tooling
@@ -222,7 +222,7 @@ the base data is stable makes parity checks harder.
 1. Restore each batch through the API (requires an authenticated token):
 
    ```bash
-   curl -X POST "https://<host>/api/ingest/events/restore-archive/?batch_id=42" \
+   curl -X POST "https://<host>/api/events/restore-archive/?batch_id=42" \
      -H "Authorization: Bearer ${TOKEN}"
    ```
 
@@ -274,7 +274,7 @@ but it must be explained and reconciled before closing the incident.
 ```bash
 curl -fsS "https://<host>/health/"
 curl -fsS "https://<host>/ready/"
-curl -fsS "https://<host>/api/ingest/events/?page_size=1"
+curl -fsS "https://<host>/api/events/?page_size=1"
 
 kubectl -n soroscan get pods
 kubectl -n soroscan logs deployment/soroscan-backend --tail=100
@@ -334,7 +334,7 @@ drill against production.
 ### Drill log template
 
 | Field | Value |
-| ------- | ------- |
+|-------|-------|
 | Drill date | |
 | Backup key restored | |
 | Backup age at restore | |

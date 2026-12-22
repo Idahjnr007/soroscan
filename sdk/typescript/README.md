@@ -9,7 +9,7 @@
 ## Features
 
 - 🔒 **Strict TypeScript** — full types for every request and response shape
-- 📦 **Dual ESM / CJS** build — works in Node.js 22+, Vite, Next.js, and modern browsers
+- 📦 **Dual ESM / CJS** build — works in Node.js 18+, Vite, Next.js, and modern browsers
 - 🚫 **Zero runtime dependencies** — only uses native `fetch`
 - 🪝 **Full API coverage** — events, contracts, transactions, ledgers, accounts, webhooks
 

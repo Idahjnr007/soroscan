@@ -64,19 +64,6 @@ class Command(BaseCommand):
         batch_cache = {}
         processed = 0
         for fallback_idx, event in enumerate(events):
-            payload = getattr(event, "value", None) or getattr(event, "payload", {}) or {}
-            event_type = getattr(event, "type", "unknown")
-            ledger = getattr(event, "ledger", None)
-            p1 = validate_contract_payload_schema(contract, payload, event_type, ledger=ledger)
-            p2, _ = validate_event_payload(contract, event_type, payload, ledger=ledger)
-            if not (p1 and p2):
-                self.stdout.write(
-                    self.style.WARNING(
-                        f"Skipping invalid event #{fallback_idx + 1}: "
-                        f"type='{event_type}', ledger={ledger}"
-                    )
-                )
-                continue
             _upsert_contract_event(
                 contract, 
                 event, 

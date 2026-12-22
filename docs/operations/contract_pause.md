@@ -69,7 +69,7 @@ inactive** from the **Action** dropdown, and click **Go**.
 ### REST API
 
 ```http
-PATCH /api/ingest/contracts/{id}/
+PATCH /api/contracts/{id}/
 Authorization: Bearer <access_token>
 Content-Type: application/json
 
@@ -93,7 +93,7 @@ Content-Type: application/json
 Filter all currently paused contracts:
 
 ```http
-GET /api/ingest/contracts/?is_active=false
+GET /api/contracts/?is_active=false
 Authorization: Bearer <access_token>
 ```
 
@@ -131,14 +131,14 @@ is detected. The `evaluate_remediation_rules` Celery task runs every **5 minutes
 **Supported conditions:**
 
 | Condition type | Description |
-| --- | --- |
+|---|---|
 | `no_events_for_minutes` | No events indexed for the contract within N minutes |
 | `decode_error_spike` | Sudden increase in payload decoding failures |
 
 **Supported actions:**
 
 | Action type | Effect |
-| --- | --- |
+|---|---|
 | `pause_contract` | Sets `is_active=False` on the contract |
 | `disable_webhooks` | Suspends all webhook subscriptions for the contract |
 | `send_alert` | Sends an alert to the configured target (Slack / email / webhook) |
@@ -190,7 +190,7 @@ Use any of the methods above with `is_active=true` / `is_active=True`.
 **REST API:**
 
 ```http
-PATCH /api/ingest/contracts/{id}/
+PATCH /api/contracts/{id}/
 Authorization: Bearer <access_token>
 Content-Type: application/json
 
@@ -253,7 +253,7 @@ Celery queue at the moment of pause will still be attempted (they were
 enqueued before the pause took effect).
 
 | State | Behaviour |
-| --- | --- |
+|---|---|
 | Contract paused | No new events indexed → no new webhook dispatches |
 | Pending deliveries at pause time | Completed normally (already queued) |
 | Webhook subscription `is_active` | Unchanged by contract pause alone |
@@ -263,14 +263,14 @@ enqueued before the pause took effect).
 To check webhook subscription status after a pause:
 
 ```http
-GET /api/ingest/webhooks/?contract_id=CABC...XYZ
+GET /api/webhooks/?contract_id=CABC...XYZ
 Authorization: Bearer <access_token>
 ```
 
 To re-enable a suspended webhook subscription:
 
 ```http
-PATCH /api/ingest/webhooks/{id}/
+PATCH /api/webhooks/{id}/
 Authorization: Bearer <access_token>
 Content-Type: application/json
 
@@ -351,7 +351,7 @@ Returns `active_contracts` and `paused_contracts` counts.
 
 ```bash
 # Pause via REST immediately
-curl -X PATCH https://api.soroscan.io/api/ingest/contracts/<id>/ \
+curl -X PATCH https://api.soroscan.io/api/contracts/<id>/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"is_active": false}'
@@ -360,7 +360,7 @@ curl -X PATCH https://api.soroscan.io/api/ingest/contracts/<id>/ \
 Then investigate. When safe, resume:
 
 ```bash
-curl -X PATCH https://api.soroscan.io/api/ingest/contracts/<id>/ \
+curl -X PATCH https://api.soroscan.io/api/contracts/<id>/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"is_active": true}'

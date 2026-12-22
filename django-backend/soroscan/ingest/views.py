@@ -19,7 +19,6 @@ from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_control
 from django_filters.rest_framework import DjangoFilterBackend
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema,
     extend_schema_view,
@@ -39,7 +38,6 @@ from rest_framework.pagination import PageNumberPagination
 import requests as http_requests
 
 from soroscan.throttles import IngestRateThrottle, UnauthenticatedIPRateThrottle
-from soroscan.ingest.services.webhook_test_delivery import send_test_webhook
 from soroscan.webhook_signing import build_x_signature_header, public_key_base64
 
 from .cache_utils import cache_result, get_or_set_json, query_cache_ttl, stable_cache_key, contracts_list_cache_ttl
@@ -70,7 +68,6 @@ from .models import (  # noqa: E402
     WebhookSubscription,
 )
 from .cache_utils import get_cached_contract
-from .services.contract_health import build_contract_health
 from .serializers import (
     AlertExecutionSerializer,
     AlertRuleSerializer,
@@ -91,7 +88,6 @@ from .serializers import (
     OrganizationCorsSerializer,
     OrganizationCostSnapshotSerializer,
     RecordEventRequestSerializer,
-    RecordEventsBatchRequestSerializer,
     AddIndexerRequestSerializer,
     StructuredEventRequestSerializer,
     TeamMemberAddSerializer,
@@ -101,9 +97,8 @@ from .serializers import (
     WebhookReplayJobSerializer,
     WebhookReplayRequestSerializer,
     WebhookSubscriptionSerializer,
-    _is_valid_account_address,
 )
-from .stellar_client import SorobanClient, decode_total_events_from_result_xdr
+from .stellar_client import SorobanClient
 
 logger = logging.getLogger(__name__)
 
@@ -1288,7 +1283,52 @@ class WebhookSubscriptionViewSet(viewsets.ModelViewSet):
         for the actual outcome.
         """
         webhook = self.get_object()
-        send_test_webhook(webhook)
+        test_payload = {
+            "event_type": "test",
+            "payload": {"message": "This is a test webhook"},
+            "contract_id": webhook.contract.contract_id,
+            "timestamp": timezone.now().isoformat(),
+        }
+        payload_bytes = json.dumps(test_payload, sort_keys=True).encode("utf-8")
+        algorithm = (webhook.signature_algorithm or WebhookSubscription.SIGNATURE_SHA256).lower()
+        if algorithm == WebhookSubscription.SIGNATURE_SHA1:
+            digestmod = hashlib.sha1
+            prefix = "sha1"
+        else:
+            digestmod = hashlib.sha256
+            prefix = "sha256"
+        sig_hex = hmac.new(
+            webhook.secret.encode("utf-8"),
+            msg=payload_bytes,
+            digestmod=digestmod,
+        ).hexdigest()
+
+        headers = {
+            "Content-Type": "application/json",
+            "X-SoroScan-Signature": f"{prefix}={sig_hex}",
+            "X-SoroScan-Timestamp": timezone.now().isoformat(),
+        }
+        try:
+            headers["X-Signature"] = build_x_signature_header(payload_bytes)
+        except ValueError:
+            pass
+
+        try:
+            check_outbound_url(webhook.target_url)
+            http_requests.post(
+                webhook.target_url,
+                data=payload_bytes,
+                headers=headers,
+                timeout=10,
+                allow_redirects=False,
+            )
+        except http_requests.RequestException as exc:
+            logger.warning(
+                "Test webhook delivery to %s failed: %s",
+                webhook.target_url,
+                exc,
+                extra={"webhook_id": webhook.id},
+            )
 
         return Response({"status": "test_webhook_queued"})
 
@@ -1679,81 +1719,6 @@ def record_event_view(request):
         )
 
 
-@extend_schema(
-    request=RecordEventsBatchRequestSerializer,
-    responses={
-        202: inline_serializer(
-            name="RecordEventsBatchResponse",
-            fields={
-                "status": serializers.CharField(),
-                "tx_hash": serializers.CharField(),
-                "transaction_status": serializers.CharField(),
-                "total_events": serializers.IntegerField(allow_null=True),
-            },
-        ),
-        400: inline_serializer(
-            name="RecordEventsBatchFailed",
-            fields={
-                "status": serializers.CharField(),
-                "error": serializers.CharField(allow_null=True),
-                "transaction_status": serializers.CharField(),
-                "total_events": serializers.IntegerField(allow_null=True),
-            },
-        ),
-        401: OpenApiTypes.OBJECT,
-        429: OpenApiTypes.OBJECT,
-        500: OpenApiTypes.OBJECT,
-    },
-)
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-@throttle_classes([IngestRateThrottle, AnonRateThrottle, UserRateThrottle])
-def record_events_batch_view(request):
-    """Record 1 to 25 events in a single SoroScan contract transaction (SC-29)."""
-    serializer = RecordEventsBatchRequestSerializer(data=request.data)
-    if not serializer.is_valid():
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-    entries = serializer.validated_data["events"]
-
-    try:
-        with tracer.start_as_current_span(
-            "event.record_batch",
-            attributes={"batch_size": len(entries)},
-        ):
-            client = SorobanClient()
-            result = client.record_events_batch(entries)
-
-        if result.success:
-            return Response(
-                {
-                    "status": "submitted",
-                    "tx_hash": result.tx_hash,
-                    "transaction_status": result.status,
-                    "total_events": decode_total_events_from_result_xdr(
-                        result.result_xdr
-                    ),
-                },
-                status=status.HTTP_202_ACCEPTED,
-            )
-
-        return Response(
-            {
-                "status": "failed",
-                "error": result.error,
-                "transaction_status": result.status,
-                "total_events": None,
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    except Exception as e:
-        logger.exception("Failed to record batch of %d events", len(entries))
-        return Response(
-            {"status": "error", "error": str(e)},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        )
-
-
 @extend_schema(request=StructuredEventRequestSerializer)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
@@ -1906,57 +1871,6 @@ def is_indexer_view(request):
         )
 
     return Response({"is_indexer": bool(value)})
-
-
-@extend_schema(
-    parameters=[
-        OpenApiParameter(
-            name="address",
-            type=str,
-            location=OpenApiParameter.PATH,
-            required=True,
-        ),
-    ],
-    responses={
-        200: inline_serializer(
-            name="IndexerStatsResponse",
-            fields={
-                "indexer": serializers.CharField(),
-                "events_recorded": serializers.IntegerField(),
-            },
-        ),
-        400: inline_serializer(
-            name="IndexerStatsError",
-            fields={
-                "status": serializers.CharField(),
-                "error": serializers.CharField(),
-            },
-        ),
-        401: OpenApiTypes.OBJECT,
-    },
-)
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def indexer_stats_view(request, address: str):
-    """Return the number of events recorded on-chain by an indexer (SC-13)."""
-    if not _is_valid_account_address(address):
-        return Response(
-            {
-                "status": "error",
-                "error": "Must be a valid Stellar account address (G..., 56 characters).",
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    client = SorobanClient()
-    success, value = client.get_indexer_stats(address)
-    if not success:
-        return Response(
-            {"status": "error", "error": str(value)},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    return Response({"indexer": address, "events_recorded": int(value)})
 
 
 @extend_schema(
@@ -3556,7 +3470,43 @@ def contract_health_view(request, contract_id: str):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    return Response(build_contract_health(contract))
+    try:
+        health = ContractHealthCheck.objects.get(contract=contract)
+    except ContractHealthCheck.DoesNotExist:
+        # No health record yet â€” infer from last_event_at on the contract itself
+        last_event_time = contract.last_event_at
+        if last_event_time:
+            minutes_since = int(
+                (timezone.now() - last_event_time).total_seconds() / 60
+            )
+        else:
+            minutes_since = None
+
+        return Response(
+            {
+                "contract_id": contract_id,
+                "status": "healthy",
+                "last_event_time": last_event_time,
+                "minutes_since_last_event": minutes_since,
+                "abi_decode_errors_1h": 0,
+                "consecutive_failures": 0,
+                "error_message": "",
+                "checked_at": None,
+            }
+        )
+
+    return Response(
+        {
+            "contract_id": contract_id,
+            "status": health.status,
+            "last_event_time": health.last_event_time,
+            "minutes_since_last_event": health.minutes_since_last_event,
+            "abi_decode_errors_1h": health.abi_decode_errors_1h,
+            "consecutive_failures": health.consecutive_failures,
+            "error_message": health.error_message,
+            "checked_at": health.checked_at,
+        }
+    )
 
 
 @extend_schema(

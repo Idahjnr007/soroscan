@@ -70,7 +70,7 @@
     "@types/dagre": "0.7.54",
     "@types/jest": "^30.0.0",
     "@types/jest-axe": "^3.5.9",
-    "@types/node": "^22",
+    "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
@@ -87,8 +87,5 @@
     "typescript": "^5",
     "vite": "7.3.7"
   },
-  "packageManager": "pnpm@10.5.2",
-  "engines": {
-    "node": ">=22.0"
-  }
+  "packageManager": "pnpm@10.5.2"
 }

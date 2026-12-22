@@ -6,16 +6,11 @@ These endpoints return the cursor-based pagination shape expected by
 """
 from __future__ import annotations
 
-import logging
-
 from django.db.models import Q
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
-from rest_framework import serializers, status
-from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
 from soroscan.ingest.models import (
     ContractEvent,
@@ -24,118 +19,8 @@ from soroscan.ingest.models import (
     WebhookDeadLetter,
     WebhookSubscription,
 )
-from soroscan.ingest.serializers import (
-    RecordEventsBatchRequestSerializer,
-    _is_valid_account_address,
-)
-from soroscan.ingest.stellar_client import (
-    SorobanClient,
-    decode_total_events_from_result_xdr,
-)
-from soroscan.ingest.telemetry import tracer
 from soroscan.ingest.url_safety import UnsafeOutboundURL, check_outbound_url
-from soroscan.ingest.services.contract_health import build_contract_health
 from soroscan.ingest.services.webhook_replay import create_replay_job
-from soroscan.ingest.services.webhook_test_delivery import send_test_webhook
-from soroscan.throttles import IngestRateThrottle
-
-logger = logging.getLogger(__name__)
-
-TAG = "Public API (v1)"
-
-ErrorBody = inline_serializer(
-    name="V1ErrorBody",
-    fields={"code": serializers.CharField(), "message": serializers.CharField()},
-)
-PageInfo = inline_serializer(
-    name="V1PageInfo",
-    fields={
-        "hasNextPage": serializers.BooleanField(),
-        "hasPreviousPage": serializers.BooleanField(),
-        "startCursor": serializers.CharField(allow_null=True),
-        "endCursor": serializers.CharField(allow_null=True),
-    },
-)
-EventItem = inline_serializer(
-    name="V1Event",
-    fields={
-        "id": serializers.CharField(),
-        "ledger": serializers.IntegerField(),
-        "ledgerClosedAt": serializers.DateTimeField(allow_null=True),
-        "txHash": serializers.CharField(),
-        "contractId": serializers.CharField(),
-        "type": serializers.CharField(),
-        "topics": serializers.ListField(child=serializers.DictField()),
-        "value": serializers.JSONField(),
-        "inSuccessfulContractCall": serializers.BooleanField(),
-        "pagingToken": serializers.CharField(),
-    },
-)
-ContractItem = inline_serializer(
-    name="V1Contract",
-    fields={
-        "id": serializers.CharField(),
-        "network": serializers.CharField(),
-        "type": serializers.ChoiceField(choices=["token", "nft", "dex", "lending", "custom"]),
-        "wasmHash": serializers.CharField(),
-        "creator": serializers.CharField(),
-        "createdAt": serializers.DateTimeField(allow_null=True),
-        "createdLedger": serializers.IntegerField(),
-        "lastActivityAt": serializers.DateTimeField(allow_null=True),
-        "totalEvents": serializers.IntegerField(),
-        "spec": serializers.JSONField(allow_null=True),
-        "verified": serializers.BooleanField(),
-        "verifiedAt": serializers.DateTimeField(allow_null=True),
-        "sourceCode": serializers.CharField(allow_null=True),
-        "label": serializers.CharField(),
-    },
-)
-WebhookItem = inline_serializer(
-    name="V1Webhook",
-    fields={
-        "id": serializers.CharField(),
-        "url": serializers.URLField(),
-        "triggers": serializers.ListField(child=serializers.CharField()),
-        "contractId": serializers.CharField(),
-        "status": serializers.ChoiceField(choices=["active", "paused", "failed"]),
-        "secret": serializers.CharField(),
-        "createdAt": serializers.DateTimeField(allow_null=True),
-        "lastDeliveredAt": serializers.DateTimeField(allow_null=True),
-        "failureCount": serializers.IntegerField(),
-    },
-)
-TransactionItem = inline_serializer(
-    name="V1Transaction",
-    fields={
-        "hash": serializers.CharField(),
-        "ledger": serializers.IntegerField(),
-        "createdAt": serializers.DateTimeField(allow_null=True),
-        "sourceAccount": serializers.CharField(),
-        "fee": serializers.CharField(),
-        "status": serializers.CharField(),
-        "operationCount": serializers.IntegerField(),
-        "envelopeXdr": serializers.CharField(),
-        "resultXdr": serializers.CharField(),
-        "metaXdr": serializers.CharField(),
-        "contractIds": serializers.ListField(child=serializers.CharField()),
-    },
-)
-
-
-def _page(name, item):
-    return inline_serializer(
-        name=name,
-        fields={
-            "items": type(item)(many=True),
-            "pageInfo": PageInfo,
-            "totalCount": serializers.IntegerField(),
-        },
-    )
-
-
-_FIRST = OpenApiParameter("first", int, description="Page size, clamped to 0..200 (default 20).")
-_AFTER = OpenApiParameter("after", str, description="Return items after this cursor.")
-_BEFORE = OpenApiParameter("before", str, description="Return items before this cursor.")
 
 
 def _isoformat(value) -> str | None:
@@ -167,9 +52,9 @@ def _contract_to_sdk(contract: TrackedContract) -> dict:
     return {
         "id": contract.contract_id,
         "network": contract.network,
-        "type": contract.contract_type or "custom",
+        "type": "custom",
         "wasmHash": "",
-        "creator": contract.creator or "",
+        "creator": "",
         "createdAt": _isoformat(contract.created_at),
         "createdLedger": contract.last_indexed_ledger or 0,
         "lastActivityAt": _isoformat(contract.last_event_at),
@@ -213,57 +98,67 @@ def _parse_first(raw):
     return max(0, min(first, MAX_PAGE_SIZE))
 
 
-class _InvalidCursor(ValueError):
-    """Raised when an ``after``/``before`` cursor is malformed."""
-
-    def __init__(self, cursor_name: str):
-        super().__init__(f"Invalid {cursor_name} cursor")
-        self.cursor_name = cursor_name
-
-
-def _parse_cursor_values(after, before) -> dict[str, tuple[int, int]]:
-    """Parse ``ledger-event_index`` cursors into ``{name: (ledger, index)}``.
-
-    ``None`` cursors are skipped. A malformed cursor (not a string, not two
-    dash-separated integers, or negative) raises :class:`_InvalidCursor`.
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def list_events(request):
     """
+    List contract events in the cursor-based shape expected by the TypeScript SDK.
+
+    Query params:
+    - first (int) - Maximum items to return. Values outside ``0..200`` are
+      clamped into range (``first=9999`` returns 200, ``first=0`` returns an
+      empty page); the default is 20. A non-integer value is rejected with 400.
+    - first (int) - Maximum items to return, capped at 200 (default 20)
+    - after (string) - Return events after this ledger-event_index cursor
+    - before (string) - Return events before this ledger-event_index cursor
+    - contractId (string) - Filter by Soroban contract ID
+    - eventType (string) - Filter by event type label
+
+    - 200: Paginated event list with pageInfo cursors
+    - 400: ``first`` was not a valid integer
+    """
+    try:
+        first = _parse_first(request.query_params.get("first"))
+    except ValueError as exc:
+        return Response(
+            {"code": "INVALID_ARGUMENT", "message": str(exc)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+        first = max(0, min(int(request.query_params.get("first", 20)), 200))
+    except (TypeError, ValueError):
+        first = 20
+
+    queryset = ContractEvent.objects.select_related("contract")
+
+    contract_id = request.query_params.get("contractId")
+    if contract_id:
+        queryset = queryset.filter(contract__contract_id=contract_id)
+
+    event_type = request.query_params.get("eventType")
+    if event_type:
+        queryset = queryset.filter(event_type=event_type)
+
+    base_queryset = queryset
+    total = queryset.count()
+
     cursor_values: dict[str, tuple[int, int]] = {}
-    for cursor_name, cursor in (("after", after), ("before", before)):
+    for cursor_name in ("after", "before"):
+        cursor = request.query_params.get(cursor_name)
         if cursor is None:
             continue
         try:
             ledger, event_index = (int(value) for value in cursor.split("-", 1))
-        except (ValueError, TypeError, AttributeError):
-            raise _InvalidCursor(cursor_name)
+        except (ValueError, TypeError):
+            return Response(
+                {"error": f"Invalid {cursor_name} cursor"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if ledger < 0 or event_index < 0:
-            raise _InvalidCursor(cursor_name)
+            return Response(
+                {"error": f"Invalid {cursor_name} cursor"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         cursor_values[cursor_name] = (ledger, event_index)
-    return cursor_values
-
-
-def _invalid_argument(message: str) -> Response:
-    return Response(
-        {"code": "INVALID_ARGUMENT", "message": message},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
-
-
-def _invalid_cursor_response(exc: _InvalidCursor) -> Response:
-    return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-
-def _paginate_events(
-    base_queryset, first: int, cursor_values: dict[str, tuple[int, int]]
-) -> dict:
-    """Build the SDK ``{items, pageInfo, totalCount}`` body for an event queryset.
-
-    ``base_queryset`` carries every filter except the cursors; ``totalCount`` is
-    its size before cursor slicing. Events are ordered newest first
-    (``-ledger, -event_index, -id``); ``after`` returns older events and
-    ``before`` newer ones. Shared by ``list_events``, the per-contract events
-    endpoint and ``events_by_contracts`` so they paginate identically.
-    """
-    total = base_queryset.count()
 
     queryset = base_queryset.order_by("-ledger", "-event_index", "-id")
     if "after" in cursor_values:
@@ -317,255 +212,20 @@ def _paginate_events(
 
     items = [_event_to_sdk(event) for event in events]
 
-    return {
-        "items": items,
-        "pageInfo": {
-            "hasNextPage": has_next_page,
-            "hasPreviousPage": has_previous_page,
-            "startCursor": items[0]["pagingToken"] if items else None,
-            "endCursor": items[-1]["pagingToken"] if items else None,
-        },
-        "totalCount": total,
-    }
-
-
-@extend_schema(
-    tags=[TAG],
-    summary="List events",
-    parameters=[
-        _FIRST,
-        _AFTER,
-        _BEFORE,
-        OpenApiParameter("contractId", str, description="Filter by contract ID."),
-        OpenApiParameter("eventType", str, description="Filter by event type."),
-    ],
-    responses={200: _page("V1EventPage", EventItem), 400: ErrorBody},
-)
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def list_events(request):
-    """
-    List contract events in the cursor-based shape expected by the TypeScript SDK.
-
-    Query params:
-    - first (int) - Maximum items to return. Values outside ``0..200`` are
-      clamped into range (``first=9999`` returns 200, ``first=0`` returns an
-      empty page); the default is 20. A non-integer value is rejected with 400.
-    - after (string) - Return events after this ledger-event_index cursor
-    - before (string) - Return events before this ledger-event_index cursor
-    - contractId (string) - Filter by Soroban contract ID
-    - eventType (string) - Filter by event type label
-
-    - 200: Paginated event list with pageInfo cursors
-    - 400: ``first`` was not a valid integer, or a cursor was malformed
-    """
-    try:
-        first = _parse_first(request.query_params.get("first"))
-    except ValueError as exc:
-        return _invalid_argument(str(exc))
-
-    queryset = ContractEvent.objects.select_related("contract")
-
-    contract_id = request.query_params.get("contractId")
-    if contract_id:
-        queryset = queryset.filter(contract__contract_id=contract_id)
-
-    event_type = request.query_params.get("eventType")
-    if event_type:
-        queryset = queryset.filter(event_type=event_type)
-
-    try:
-        cursor_values = _parse_cursor_values(
-            request.query_params.get("after"), request.query_params.get("before")
-        )
-    except _InvalidCursor as exc:
-        return _invalid_cursor_response(exc)
-
-    return Response(_paginate_events(queryset, first, cursor_values))
-
-
-@extend_schema(
-    tags=[TAG],
-    summary="List events for a contract",
-    parameters=[
-        _FIRST, _AFTER, _BEFORE,
-        OpenApiParameter("contract_id", str, OpenApiParameter.PATH),
-        OpenApiParameter("eventType", str, description="Filter by event type."),
-    ],
-    responses={200: _page("V1ContractEventPage", EventItem), 400: ErrorBody, 404: ErrorBody},
-)
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def list_contract_events(request, contract_id: str):
-    """
-    List events for one contract, newest first (``GET /v1/contracts/{id}/events``).
-
-    Paginates exactly like ``GET /v1/events`` (shared helpers).
-
-    Query params: ``first`` (default 20, clamped to ``0..200``), ``after``,
-    ``before`` (``ledger-event_index`` cursors) and ``eventType``.
-
-    - 200: Paginated event list with pageInfo cursors
-    - 400: ``first`` was not a valid integer, or a cursor was malformed
-    - 404: Contract not found
-    """
-    contract = TrackedContract.objects.filter(contract_id=contract_id).first()
-    if contract is None:
-        return _contract_not_found()
-
-    try:
-        first = _parse_first(request.query_params.get("first"))
-    except ValueError as exc:
-        return _invalid_argument(str(exc))
-
-    queryset = ContractEvent.objects.select_related("contract").filter(contract=contract)
-
-    event_type = request.query_params.get("eventType")
-    if event_type:
-        queryset = queryset.filter(event_type=event_type)
-
-    try:
-        cursor_values = _parse_cursor_values(
-            request.query_params.get("after"), request.query_params.get("before")
-        )
-    except _InvalidCursor as exc:
-        return _invalid_cursor_response(exc)
-
-    return Response(_paginate_events(queryset, first, cursor_values))
-
-
-MAX_BY_CONTRACTS = 10
-
-
-def _int_param(name: str, raw):
-    """Strictly read an optional integer from a JSON body (no bools/floats)."""
-    if raw is None:
-        return None
-    if isinstance(raw, bool) or not isinstance(raw, (int, str)):
-        raise ValueError(f"{name} must be a valid integer.")
-    try:
-        return int(raw)
-    except ValueError:
-        raise ValueError(f"{name} must be a valid integer.")
-
-
-@extend_schema(
-    tags=[TAG],
-    summary="List events for several contracts",
-    request=inline_serializer(
-        name="V1EventsByContractsRequest",
-        fields={
-            "contractIds": serializers.ListField(child=serializers.CharField()),
-            "eventType": serializers.CharField(required=False),
-            "startLedger": serializers.IntegerField(required=False),
-            "endLedger": serializers.IntegerField(required=False),
-            "first": serializers.IntegerField(required=False),
-            "after": serializers.CharField(required=False),
-            "before": serializers.CharField(required=False),
-        },
-    ),
-    responses={200: _page("V1EventsByContractsPage", EventItem), 400: ErrorBody},
-)
-@api_view(["POST"])
-@permission_classes([AllowAny])
-def events_by_contracts(request):
-    """
-    Fetch events for several contracts in one request (``POST /v1/events/by-contracts``).
-
-    Body (``GetEventsByContractsParams``, camelCase):
-    - contractIds (string[]) - required, 1..10 distinct contract IDs
-      (duplicates are ignored)
-    - eventType (string) - optional event type filter
-    - startLedger / endLedger (int) - optional inclusive ledger range
-    - first (int) - page size, default 20, clamped to ``0..200``
-      (``pageSize`` is accepted as an alias when ``first`` is absent)
-    - after / before (string) - ``ledger-event_index`` cursors
-
-    Offset pagination (``page`` > 1) is not supported; use ``after``/``before``.
-    Contract IDs that are not tracked simply contribute no events.
-
-    - 200: ``{items, pageInfo, totalCount}`` (same shape as ``GET /v1/events``)
-    - 400: ``INVALID_ARGUMENT`` for a missing/empty/oversized ``contractIds``,
-      bad types or ranges, or a malformed cursor
-    """
-    body = request.data
-    if not isinstance(body, dict):
-        return _invalid_argument("Request body must be a JSON object.")
-
-    raw_ids = body.get("contractIds")
-    if raw_ids is None:
-        return _invalid_argument("contractIds is required.")
-    if not isinstance(raw_ids, list):
-        return _invalid_argument("contractIds must be an array of contract IDs.")
-    if any(not isinstance(item, str) or not item.strip() for item in raw_ids):
-        return _invalid_argument("contractIds must contain only non-empty strings.")
-
-    contract_ids = list(dict.fromkeys(item.strip() for item in raw_ids))
-    if not contract_ids:
-        return _invalid_argument("contractIds must contain at least one contract ID.")
-    if len(contract_ids) > MAX_BY_CONTRACTS:
-        return _invalid_argument(
-            f"contractIds must contain at most {MAX_BY_CONTRACTS} contract IDs."
-        )
-
-    event_type = body.get("eventType")
-    if event_type is not None and not isinstance(event_type, str):
-        return _invalid_argument("eventType must be a string.")
-
-    try:
-        start_ledger = _int_param("startLedger", body.get("startLedger"))
-        end_ledger = _int_param("endLedger", body.get("endLedger"))
-        page = _int_param("page", body.get("page"))
-        raw_first = body.get("first")
-        if raw_first is None:
-            raw_first = body.get("pageSize")
-        raw_first = _int_param("first", raw_first)
-        first = _parse_first(raw_first)
-    except ValueError as exc:
-        return _invalid_argument(str(exc))
-
-    if page is not None and page != 1:
-        return _invalid_argument(
-            "Offset pagination is not supported; use the after/before cursors."
-        )
-    if start_ledger is not None and start_ledger < 0:
-        return _invalid_argument("startLedger must not be negative.")
-    if end_ledger is not None and end_ledger < 0:
-        return _invalid_argument("endLedger must not be negative.")
-    if start_ledger is not None and end_ledger is not None and start_ledger > end_ledger:
-        return _invalid_argument("startLedger must not be greater than endLedger.")
-
-    queryset = ContractEvent.objects.select_related("contract").filter(
-        contract__contract_id__in=contract_ids
-    )
-    if event_type:
-        queryset = queryset.filter(event_type=event_type)
-    if start_ledger is not None:
-        queryset = queryset.filter(ledger__gte=start_ledger)
-    if end_ledger is not None:
-        queryset = queryset.filter(ledger__lte=end_ledger)
-
-    try:
-        cursor_values = _parse_cursor_values(body.get("after"), body.get("before"))
-    except _InvalidCursor as exc:
-        return _invalid_cursor_response(exc)
-
-    return Response(_paginate_events(queryset, first, cursor_values))
-
-
-def _contract_not_found() -> Response:
     return Response(
-        {"code": "NOT_FOUND", "message": "Contract not found"},
-        status=status.HTTP_404_NOT_FOUND,
+        {
+            "items": items,
+            "pageInfo": {
+                "hasNextPage": has_next_page,
+                "hasPreviousPage": has_previous_page,
+                "startCursor": items[0]["pagingToken"] if items else None,
+                "endCursor": items[-1]["pagingToken"] if items else None,
+            },
+            "totalCount": total,
+        }
     )
 
 
-@extend_schema(
-    tags=[TAG],
-    summary="Get a contract",
-    operation_id="v1_contracts_get",
-    responses={200: ContractItem, 404: ErrorBody},
-)
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def get_contract(request, contract_id: str):
@@ -578,66 +238,11 @@ def get_contract(request, contract_id: str):
     try:
         contract = TrackedContract.objects.get(contract_id=contract_id)
     except TrackedContract.DoesNotExist:
-        return _contract_not_found()
+        return Response(
+            {"code": "NOT_FOUND", "message": "Contract not found"},
+            status=status.HTTP_404_NOT_FOUND,
+        )
     return Response(_contract_to_sdk(contract))
-
-
-def _health_to_sdk(health: dict) -> dict:
-    """Map ``build_contract_health`` output to the SDK ``ContractHealth`` shape.
-
-    The SDK reports ``healthy`` or ``unhealthy``; the internal ``degraded`` and
-    ``failed`` states both surface as ``unhealthy`` (the reason is in
-    ``errorMessage``).
-    """
-    return {
-        "contractId": health["contract_id"],
-        "status": "healthy" if health["status"] == "healthy" else "unhealthy",
-        "lastEventTime": _isoformat(health["last_event_time"]),
-        "minutesSinceLastEvent": health["minutes_since_last_event"],
-        "abiDecodeErrors1h": health["abi_decode_errors_1h"],
-        "consecutiveFailures": health["consecutive_failures"],
-        "errorMessage": health["error_message"],
-        "checkedAt": _isoformat(health["checked_at"]),
-    }
-
-
-@extend_schema(
-    tags=[TAG],
-    summary="Get contract health",
-    parameters=[OpenApiParameter("contract_id", str, OpenApiParameter.PATH)],
-    responses={
-        200: inline_serializer(
-            name="V1ContractHealth",
-            fields={
-                "contractId": serializers.CharField(),
-                "status": serializers.ChoiceField(choices=["healthy", "unhealthy"]),
-                "lastEventTime": serializers.DateTimeField(allow_null=True),
-                "minutesSinceLastEvent": serializers.IntegerField(allow_null=True),
-                "abiDecodeErrors1h": serializers.IntegerField(),
-                "consecutiveFailures": serializers.IntegerField(),
-                "errorMessage": serializers.CharField(allow_null=True),
-                "checkedAt": serializers.DateTimeField(allow_null=True),
-            },
-        ),
-        404: ErrorBody,
-    },
-)
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def get_contract_health(request, contract_id: str):
-    """
-    Indexing health of a contract (``GET /v1/contracts/{id}/health``).
-
-    Reuses the same computation as ``/api/ingest/contracts/{id}/health/`` and
-    returns the SDK ``ContractHealth`` camelCase shape.
-
-    - 200: Contract health
-    - 404: Contract not found
-    """
-    contract = TrackedContract.objects.filter(contract_id=contract_id).first()
-    if contract is None:
-        return _contract_not_found()
-    return Response(_health_to_sdk(build_contract_health(contract)))
 
 
 def _dead_letter_entitlement_q(user) -> Q:
@@ -654,25 +259,6 @@ def _dead_letter_entitlement_q(user) -> Q:
     )
 
 
-@extend_schema(
-    tags=[TAG],
-    summary="Bulk replay dead-letter webhooks",
-    request=inline_serializer(
-        name="V1BulkReplayRequest",
-        fields={"dead_letter_ids": serializers.ListField(child=serializers.IntegerField())},
-    ),
-    responses={
-        202: inline_serializer(
-            name="V1BulkReplayResponse",
-            fields={
-                "message": serializers.CharField(),
-                "job_ids": serializers.ListField(child=serializers.IntegerField()),
-            },
-        ),
-        400: OpenApiTypes.OBJECT,
-        403: OpenApiTypes.OBJECT,
-    },
-)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def bulk_replay_dead_letters(request):
@@ -761,34 +347,6 @@ def bulk_replay_dead_letters(request):
     }, status=status.HTTP_202_ACCEPTED)
 
 
-@extend_schema(
-    tags=[TAG],
-    summary="Queue a dead-letter replay (staff only)",
-    request=inline_serializer(
-        name="V1DlqReplayRequest",
-        fields={
-            "delivery_ids": serializers.ListField(
-                child=serializers.IntegerField(), required=False
-            ),
-            "contract_id": serializers.CharField(required=False),
-        },
-    ),
-    responses={
-        202: inline_serializer(
-            name="V1DlqReplayResponse",
-            fields={
-                "message": serializers.CharField(),
-                "task_id": serializers.CharField(),
-                "delivery_ids": serializers.ListField(
-                    child=serializers.IntegerField(), allow_null=True
-                ),
-                "contract_id": serializers.CharField(allow_null=True),
-            },
-        ),
-        400: OpenApiTypes.OBJECT,
-        403: OpenApiTypes.OBJECT,
-    },
-)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def replay_dlq_webhooks(request):
@@ -857,23 +415,6 @@ def _bool_param(raw):
     return str(raw).strip().lower() in {"1", "true", "yes"}
 
 
-@extend_schema(
-    tags=[TAG],
-    summary="List contracts",
-    operation_id="v1_contracts_list",
-    parameters=[
-        _FIRST,
-        _AFTER,
-        _BEFORE,
-        OpenApiParameter("search", str, description="Partial name or contract ID."),
-        OpenApiParameter("verified", bool),
-        OpenApiParameter(
-            "type", str, enum=["token", "nft", "dex", "lending", "custom"]
-        ),
-        OpenApiParameter("creator", str, description="Creator address."),
-    ],
-    responses={200: _page("V1ContractPage", ContractItem), 400: ErrorBody},
-)
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def list_contracts(request):
@@ -884,7 +425,9 @@ def list_contracts(request):
     ``before`` (opaque cursors), ``search`` (name or contract id, partial),
     ``verified`` (true/false), ``type`` and ``creator``.
 
-    Contracts with no stored type report (and match the filter) ``custom``.
+    The backend does not record a contract's kind or creator yet, so every
+    contract reports ``type: "custom"`` and an empty creator. Filtering by any
+    other ``type``, or by a ``creator``, therefore matches nothing.
     """
     try:
         first = _parse_first(request.query_params.get("first"))
@@ -897,17 +440,10 @@ def list_contracts(request):
     queryset = TrackedContract.objects.all()
 
     contract_type = request.query_params.get("type")
-    if contract_type == "custom":
-        queryset = queryset.filter(
-            Q(contract_type="custom")
-            | Q(contract_type__isnull=True)
-            | Q(contract_type="")
-        )
-    elif contract_type:
-        queryset = queryset.filter(contract_type=contract_type)
-    creator = request.query_params.get("creator")
-    if creator:
-        queryset = queryset.filter(creator=creator)
+    if contract_type and contract_type != "custom":
+        queryset = queryset.none()
+    if request.query_params.get("creator"):
+        queryset = queryset.none()
 
     search = request.query_params.get("search")
     if search:
@@ -1037,37 +573,6 @@ def _validate_url(url):
         return None, str(exc)
 
 
-@extend_schema(
-    tags=[TAG],
-    methods=["GET"],
-    summary="List webhooks",
-    operation_id="v1_webhooks_list",
-    responses={
-        200: inline_serializer(
-            name="V1WebhookList",
-            fields={
-                "items": type(WebhookItem)(many=True),
-                "totalCount": serializers.IntegerField(),
-            },
-        )
-    },
-)
-@extend_schema(
-    tags=[TAG],
-    methods=["POST"],
-    summary="Create a webhook",
-    request=inline_serializer(
-        name="V1WebhookCreate",
-        fields={
-            "url": serializers.URLField(),
-            "triggers": serializers.ListField(child=serializers.CharField()),
-            "contractId": serializers.CharField(),
-            "secret": serializers.CharField(required=False, max_length=64),
-            "eventType": serializers.CharField(required=False),
-        },
-    ),
-    responses={201: WebhookItem, 400: ErrorBody, 404: ErrorBody},
-)
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def webhooks_collection(request):
@@ -1116,30 +621,6 @@ def webhooks_collection(request):
     )
 
 
-_WEBHOOK_ID = OpenApiParameter("webhook_id", str, OpenApiParameter.PATH)
-
-
-@extend_schema(
-    tags=[TAG], methods=["GET"], summary="Get a webhook", operation_id="v1_webhooks_get",
-    parameters=[_WEBHOOK_ID], responses={200: WebhookItem, 404: ErrorBody},
-)
-@extend_schema(
-    tags=[TAG], methods=["PATCH"], summary="Update a webhook",
-    parameters=[_WEBHOOK_ID],
-    request=inline_serializer(
-        name="V1WebhookUpdate",
-        fields={
-            "url": serializers.URLField(required=False),
-            "triggers": serializers.ListField(child=serializers.CharField(), required=False),
-            "status": serializers.ChoiceField(choices=["active", "paused"], required=False),
-        },
-    ),
-    responses={200: WebhookItem, 400: ErrorBody, 404: ErrorBody},
-)
-@extend_schema(
-    tags=[TAG], methods=["DELETE"], summary="Delete a webhook",
-    parameters=[_WEBHOOK_ID], responses={204: None, 404: ErrorBody},
-)
 @api_view(["GET", "PATCH", "DELETE"])
 @permission_classes([IsAuthenticated])
 def webhook_detail(request, webhook_id: str):
@@ -1181,259 +662,3 @@ def webhook_detail(request, webhook_id: str):
     if update_fields:
         webhook.save(update_fields=update_fields)
     return Response(_webhook_to_sdk(webhook))
-
-
-@extend_schema(
-    tags=[TAG],
-    summary="Send a signed test delivery to a webhook",
-    parameters=[_WEBHOOK_ID],
-    request=None,
-    responses={
-        200: inline_serializer(
-            name="V1WebhookTestResponse", fields={"status": serializers.CharField()}
-        ),
-        400: ErrorBody,
-        404: ErrorBody,
-    },
-)
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def webhook_test(request, webhook_id: str):
-    """Send a signed test payload to one of the caller's webhooks."""
-    if not str(webhook_id).isdigit():
-        return _not_found()
-    webhook = _visible_webhooks(request.user).filter(pk=int(webhook_id)).first()
-    if webhook is None:
-        return _not_found()
-    _, error = _validate_url(webhook.target_url)
-    if error:
-        return _bad_request(error)
-    send_test_webhook(webhook)
-    return Response({"status": "test_webhook_queued"})
-
-
-# ---------------------------------------------------------------------------
-# Transactions
-# ---------------------------------------------------------------------------
-
-
-@extend_schema(
-    tags=[TAG],
-    summary="Get a transaction",
-    parameters=[OpenApiParameter("tx_hash", str, OpenApiParameter.PATH)],
-    responses={200: TransactionItem, 404: ErrorBody},
-)
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def get_transaction(request, tx_hash: str):
-    """
-    Return a transaction reconstructed from its indexed events.
-
-    The backend stores no XDR, fee, source account or operation count, so those
-    fields are empty strings / ``0``. ``status`` is ``success`` because only
-    events of successful contract calls are indexed.
-    """
-    events = list(
-        ContractEvent.objects.select_related("contract")
-        .filter(tx_hash=tx_hash)
-        .order_by("ledger", "event_index", "id")
-    )
-    if not events:
-        return Response(
-            {"code": "NOT_FOUND", "message": "Transaction not found"},
-            status=status.HTTP_404_NOT_FOUND,
-        )
-    contract_ids = []
-    for event in events:
-        if event.contract.contract_id not in contract_ids:
-            contract_ids.append(event.contract.contract_id)
-    return Response(
-        {
-            "hash": tx_hash,
-            "ledger": events[0].ledger,
-            "createdAt": _isoformat(events[0].timestamp),
-            "sourceAccount": "",
-            "fee": "",
-            "status": "success",
-            "operationCount": 0,
-            "envelopeXdr": "",
-            "resultXdr": "",
-            "metaXdr": "",
-            "contractIds": contract_ids,
-        }
-    )
-
-
-# ---------------------------------------------------------------------------
-# On-chain indexer statistics, batch recording, and contract status
-# ---------------------------------------------------------------------------
-
-IndexerStatsItem = inline_serializer(
-    name="V1IndexerStats",
-    fields={
-        "indexer": serializers.CharField(),
-        "eventsRecorded": serializers.IntegerField(),
-    },
-)
-ContractStatusItem = inline_serializer(
-    name="V1ContractStatus",
-    fields={
-        "paused": serializers.BooleanField(),
-        "admin": serializers.CharField(allow_null=True),
-        "totalEvents": serializers.IntegerField(),
-    },
-)
-BatchEventEntryInput = inline_serializer(
-    name="V1EventEntryInput",
-    fields={
-        "contractId": serializers.CharField(max_length=56),
-        "eventType": serializers.CharField(max_length=100),
-        "payloadHash": serializers.CharField(max_length=64),
-    },
-)
-RecordEventsBatchInput = inline_serializer(
-    name="V1RecordEventsBatchInput",
-    fields={
-        "events": serializers.ListField(
-            child=BatchEventEntryInput, min_length=1, max_length=25
-        ),
-    },
-)
-RecordEventsBatchOutput = inline_serializer(
-    name="V1RecordEventsBatchResponse",
-    fields={
-        "status": serializers.CharField(),
-        "totalEvents": serializers.IntegerField(allow_null=True),
-        "txHash": serializers.CharField(allow_null=True),
-        "transactionStatus": serializers.CharField(allow_null=True),
-        "error": serializers.CharField(allow_null=True),
-    },
-)
-
-
-@extend_schema(
-    tags=[TAG],
-    summary="Get event recording statistics for an indexer (SC-13)",
-    parameters=[OpenApiParameter("address", str, OpenApiParameter.PATH)],
-    responses={200: IndexerStatsItem, 400: ErrorBody, 401: ErrorBody},
-)
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def get_indexer_stats(request, address: str):
-    """Return the number of events recorded on-chain by ``address``."""
-    if not _is_valid_account_address(address):
-        return _bad_request(
-            "Must be a valid Stellar account address (G..., 56 characters)."
-        )
-
-    success, value = SorobanClient().get_indexer_stats(address)
-    if not success:
-        return _bad_request(str(value), code="CONTRACT_READ_FAILED")
-
-    return Response({"indexer": address, "eventsRecorded": int(value)})
-
-
-@extend_schema(
-    tags=[TAG],
-    summary="Record a batch of 1 to 25 events on-chain (SC-29)",
-    request=RecordEventsBatchInput,
-    responses={
-        202: RecordEventsBatchOutput,
-        400: RecordEventsBatchOutput,
-        401: ErrorBody,
-        429: ErrorBody,
-        500: ErrorBody,
-    },
-)
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-@throttle_classes([IngestRateThrottle, AnonRateThrottle, UserRateThrottle])
-def record_events_batch(request):
-    """Record 1 to 25 events in a single SoroScan contract transaction."""
-    raw_body = request.data if isinstance(request.data, dict) else {}
-    raw_events = raw_body.get("events")
-    if not isinstance(raw_events, list):
-        return _bad_request("events must be a list of 1 to 25 event objects.")
-
-    normalized_events = []
-    for index, item in enumerate(raw_events):
-        if not isinstance(item, dict):
-            return _bad_request(f"events[{index}] must be an object.")
-        normalized_events.append(
-            {
-                "contract_id": item.get("contractId"),
-                "event_type": item.get("eventType"),
-                "payload_hash": item.get("payloadHash"),
-            }
-        )
-
-    serializer = RecordEventsBatchRequestSerializer(
-        data={"events": normalized_events}
-    )
-    if not serializer.is_valid():
-        return _bad_request(
-            str(serializer.errors),
-            code="INVALID_ARGUMENT",
-        )
-
-    entries = serializer.validated_data["events"]
-
-    try:
-        with tracer.start_as_current_span(
-            "event.record_batch",
-            attributes={"batch_size": len(entries)},
-        ):
-            result = SorobanClient().record_events_batch(entries)
-
-        if result.success:
-            return Response(
-                {
-                    "status": "submitted",
-                    "totalEvents": decode_total_events_from_result_xdr(
-                        result.result_xdr
-                    ),
-                    "txHash": result.tx_hash,
-                    "transactionStatus": result.status,
-                    "error": None,
-                },
-                status=status.HTTP_202_ACCEPTED,
-            )
-
-        return Response(
-            {
-                "status": "failed",
-                "totalEvents": None,
-                "txHash": result.tx_hash,
-                "transactionStatus": result.status,
-                "error": result.error,
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    except Exception as exc:
-        logger.exception("Failed to record batch of %d events", len(entries))
-        return Response(
-            {"code": "INTERNAL_ERROR", "message": str(exc)},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        )
-
-
-@extend_schema(
-    tags=[TAG],
-    summary="Get SoroScan core contract status (SC-28)",
-    responses={200: ContractStatusItem, 400: ErrorBody, 401: ErrorBody},
-)
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def get_contract_status(request):
-    """Return the on-chain pause state, admin address, and total events."""
-    success, value = SorobanClient().get_contract_status()
-    if not success:
-        return _bad_request(str(value), code="CONTRACT_READ_FAILED")
-
-    return Response(
-        {
-            "paused": bool(value["paused"]),
-            "admin": value["admin"],
-            "totalEvents": int(value["total_events"]),
-        }
-    )

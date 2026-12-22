@@ -5,29 +5,20 @@ on:
     branches: [main, dev]
     paths:
       - "admin/**"
-      - "package-lock.json"
+      - "pnpm-lock.yaml"
       - "package.json"
       - ".github/workflows/admin-ci.yml"
   pull_request:
     branches: [main, dev]
     paths:
       - "admin/**"
-      - "package-lock.json"
+      - "pnpm-lock.yaml"
       - "package.json"
       - ".github/workflows/admin-ci.yml"
-
-permissions:
-  contents: read
-
-# Superseded PR runs are cancelled; branch pushes on main/dev are allowed to finish.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   admin:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v7
@@ -35,17 +26,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: package-lock.json
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Run lint
-        run: npm --workspace admin run lint
+        run: pnpm --dir admin run lint
 
       - name: Run tests
-        run: npm --workspace admin test
+        run: pnpm --dir admin run test
 
       - name: Build admin dashboard
-        run: npm --workspace admin run build
+        run: pnpm --dir admin run build

@@ -57,7 +57,6 @@ jobs:
   changes:
     name: Detect SDK code changes
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     outputs:
       integration: ${{ steps.filter.outputs.integration }}
     steps:
@@ -101,7 +100,6 @@ jobs:
   backend:
     name: Launch test backend
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     needs: changes
     if: ${{ needs.changes.outputs.integration == 'true' }}
     outputs:
@@ -235,7 +233,6 @@ jobs:
   python-sdk-integration:
     name: Python SDK integration
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     needs: [backend, changes]
     if: ${{ needs.changes.outputs.integration == 'true' && (github.event_name != 'workflow_dispatch' || inputs.python_sdk) }}
     services:
@@ -341,7 +338,6 @@ jobs:
   typescript-sdk-integration:
     name: TypeScript SDK integration
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     needs: [backend, changes]
     if: ${{ needs.changes.outputs.integration == 'true' && (github.event_name != 'workflow_dispatch' || inputs.typescript_sdk) }}
     services:
@@ -421,7 +417,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "20"
           cache: "npm"
           cache-dependency-path: sdk/typescript/package-lock.json
 

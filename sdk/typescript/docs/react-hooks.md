@@ -9,14 +9,13 @@ state. GraphQL hooks use **Apollo Client**; webhook management uses the REST
 ## Installation
 
 ```bash
-npm install @soroscan/sdk @apollo/client graphql react rxjs
+npm install @soroscan/sdk @apollo/client graphql react
 ```
 
 ## Setup
 
 ```tsx
-import { ApolloClient, InMemoryCache } from "@apollo/client";
-import { ApolloProvider } from "@apollo/client/react";
+import { ApolloClient, InMemoryCache, ApolloProvider } from "@apollo/client";
 import { SoroScanClient, SoroScanHooksProvider } from "@soroscan/sdk/hooks";
 
 const apollo = new ApolloClient({
@@ -123,7 +122,3 @@ All hook option and result types are exported from `@soroscan/sdk/hooks`:
 - `UseEventsOptions`, `UseEventsResult`
 - `UseContractOptions`, `UseContractResult`
 - `UseWebhookOptions`, `UseWebhookResult`
-
-## Apollo Client compatibility
-
-The React hooks require Apollo Client 4, GraphQL 16, and React 18 or newer. Install Apollo Client and its peer dependencies in your application. Version 0.2.0 of the SDK upgrades its Apollo peer range from 3.x to 4.x; applications still using Apollo Client 3 must remain on SDK 0.1.x or migrate their application to Apollo Client 4.

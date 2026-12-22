@@ -1,3 +1,0 @@
-# Pinned security-scanning tools (issue #2110).
-# Installed in CI for the Bandit scan; pin matches local development use.
-bandit==1.9.4

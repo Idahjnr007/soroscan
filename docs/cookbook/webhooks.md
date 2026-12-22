@@ -12,29 +12,26 @@ You can create a webhook subscription by making a `POST` request to the SoroScan
 
 ### Endpoint
 
-`POST /api/ingest/webhooks/`
+`POST /api/webhooks/`
 
 ### Request Payload Fields
 
-- `contract` (Integer, Required): The numeric SoroScan contract ID to monitor. This is the `id` returned by the
-  contract API, not the Soroban contract address.
-- `target_url` (String, Required): The public URL of your server's endpoint where SoroScan will send HTTP POST
-  requests. Private or internal addresses are rejected.
-- `event_type` (String, Optional): A single event symbol to filter for (for example, `transfer`). If omitted or
-  blank, all events for the contract are delivered.
-- `filter_condition` (Object, Optional): A JSON condition object to evaluate against event fields.
-- `is_active` (Boolean, Optional): Whether the subscription is active. Defaults to `true`.
+- `target_url` (String, Required): The public URL of your server's endpoint where SoroScan will send HTTP POST requests.
+- `contract_id` (String, Required): The Soroban contract address you want to monitor (e.g., `CCAAA...`).
+- `event_types` (Array of Strings, Optional): List of specific event symbols to filter for (e.g.,
+  `["transfer", "mint"]`). If omitted, all events for the contract are delivered.
+- `filter_condition` (String, Optional): A filter expression to evaluate against event fields.
 
 ### Example cURL Request
 
 ```bash
-curl -X POST https://api.soroscan.io/api/ingest/webhooks/ \
+curl -X POST https://api.soroscan.io/api/webhooks/ \
   -H "Authorization: Token your_api_key_here" \
   -H "Content-Type: application/json" \
   -d '{
-    "contract": 42,
     "target_url": "https://your-domain.com/webhooks/soroscan",
-    "event_type": "transfer"
+    "contract_id": "CCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "event_types": ["transfer"]
   }'
 ```
 
@@ -43,23 +40,12 @@ curl -X POST https://api.soroscan.io/api/ingest/webhooks/ \
 ```json
 {
   "id": 42,
-  "contract": 42,
   "contract_id": "CCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-  "event_type": "transfer",
   "target_url": "https://your-domain.com/webhooks/soroscan",
+  "event_types": ["transfer"],
+  "status": "active",
   "is_active": true,
-  "signature_algorithm": "sha256",
-  "ack_header_name": "X-SoroScan-Ack",
-  "ack_header_value": "ok",
-  "delivery_sla_seconds": 30,
-  "escalation_policy": [],
-  "filter_condition": null,
-  "timeout_seconds": 10,
-  "retry_backoff_strategy": "exponential",
-  "retry_backoff_seconds": 2,
-  "created_at": "2026-07-28T14:15:00Z",
-  "last_triggered": null,
-  "failure_count": 0
+  "created_at": "2026-07-28T14:15:00Z"
 }
 ```
 
@@ -70,35 +56,11 @@ curl -X POST https://api.soroscan.io/api/ingest/webhooks/ \
 To verify that your webhook receiver is working and reachable, you can trigger a test delivery using the SoroScan API:
 
 ```bash
-curl -X POST https://api.soroscan.io/api/ingest/webhooks/42/ping/ \
+curl -X POST https://api.soroscan.io/api/webhooks/42/ping/ \
   -H "Authorization: Token your_api_key_here"
 ```
 
 This will queue a background task in Celery to send a mock ping payload to your `target_url`.
-
-The response is:
-
-```json
-{
-  "status": "ping_queued",
-  "webhook_id": 42
-}
-```
-
-To send a synchronous test delivery instead, use the `test` action:
-
-```bash
-curl -X POST https://api.soroscan.io/api/ingest/webhooks/42/test/ \
-  -H "Authorization: Token your_api_key_here"
-```
-
-The response is:
-
-```json
-{
-  "status": "test_webhook_queued"
-}
-```
 
 ---
 
@@ -224,7 +186,7 @@ If your webhook target is not receiving events as expected, consult the followin
 
 You can query the history of webhook attempts directly from SoroScan:
 
-- Endpoint: `GET /api/ingest/webhooks/{id}/deliveries/`
+- Endpoint: `GET /api/webhooks/{id}/deliveries/`
 - This endpoint returns the status of the last 30 days of deliveries, including the HTTP status code returned by your
   server, response headers, and connection errors.
 
@@ -252,10 +214,10 @@ Once a webhook has been suspended:
 1. Reactivate the webhook by making a `PUT` or `PATCH` request to the subscription details:
 
    ```bash
-   curl -X PATCH https://api.soroscan.io/api/ingest/webhooks/42/ \
+   curl -X PATCH https://api.soroscan.io/api/webhooks/42/ \
      -H "Authorization: Token your_api_key_here" \
      -H "Content-Type: application/json" \
-     -d '{"is_active": true}'
+     -d '{"status": "active"}'
    ```
 
 1. You can also manually trigger retries of failed deliveries in the administrative dashboard's dead-letter queue.

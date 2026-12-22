@@ -26,9 +26,9 @@ ZERO_STATS_RESPONSE = {
 
 
 def test_get_indexer_stats(base_url: str, httpx_mock: HTTPXMock) -> None:
-    """get_indexer_stats fetches from /api/ingest/indexers/{indexer}/stats/ and returns parsed stats."""
+    """get_indexer_stats fetches from /api/indexer-stats/{indexer}/ and returns parsed stats."""
     httpx_mock.add_response(
-        url=f"{base_url}/api/ingest/indexers/{INDEXER_ADDRESS}/stats/",
+        url=f"{base_url}/api/indexer-stats/{INDEXER_ADDRESS}/",
         json=STATS_RESPONSE,
         status_code=200,
     )
@@ -44,7 +44,7 @@ def test_get_indexer_stats(base_url: str, httpx_mock: HTTPXMock) -> None:
 def test_get_indexer_stats_zero_events(base_url: str, httpx_mock: HTTPXMock) -> None:
     """An indexer with no recorded events returns events_recorded=0, not an error."""
     httpx_mock.add_response(
-        url=f"{base_url}/api/ingest/indexers/{INDEXER_ADDRESS}/stats/",
+        url=f"{base_url}/api/indexer-stats/{INDEXER_ADDRESS}/",
         json=ZERO_STATS_RESPONSE,
         status_code=200,
     )
@@ -70,7 +70,7 @@ def test_indexer_stats_payload_validation_missing_field() -> None:
 async def test_async_get_indexer_stats(base_url: str, httpx_mock: HTTPXMock) -> None:
     """Async get_indexer_stats fetches correctly and returns parsed stats."""
     httpx_mock.add_response(
-        url=f"{base_url}/api/ingest/indexers/{INDEXER_ADDRESS}/stats/",
+        url=f"{base_url}/api/indexer-stats/{INDEXER_ADDRESS}/",
         json=STATS_RESPONSE,
         status_code=200,
     )
@@ -87,7 +87,7 @@ async def test_async_get_indexer_stats(base_url: str, httpx_mock: HTTPXMock) -> 
 async def test_async_get_indexer_stats_zero_events(base_url: str, httpx_mock: HTTPXMock) -> None:
     """Async client also handles a zero-events indexer correctly."""
     httpx_mock.add_response(
-        url=f"{base_url}/api/ingest/indexers/{INDEXER_ADDRESS}/stats/",
+        url=f"{base_url}/api/indexer-stats/{INDEXER_ADDRESS}/",
         json=ZERO_STATS_RESPONSE,
         status_code=200,
     )

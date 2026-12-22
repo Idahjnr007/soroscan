@@ -40,23 +40,6 @@ for (const event of events.items) {
 
 ## Advanced Features
 
-### Recording a Plain Event
-
-`recordEvent` submits a single event using a 32-byte SHA-256 payload hash encoded as 64 hexadecimal characters.
-
-```typescript
-const result = await client.recordEvent({
-  contractId: "CCAAA...",
-  eventType: "transfer",
-  payloadHash: "a".repeat(64),
-});
-
-console.log(result.status, result.txHash, result.transactionStatus);
-```
-
-Invalid hashes and values outside the backend's field length limits throw `SoroScanValidationError`. A transaction
-rejected by the Soroban contract is returned with `status: "failed"` and its `error` details.
-
 ### Webhook Subscriptions
 
 ```typescript

@@ -64,7 +64,7 @@ def reprocess_contract_events(
         action="reprocess_events_started",
         object_type="tracked_contract",
         object_id=str(contract.pk),
-        ip_address="0.0.0.0",  # nosec B104 # placeholder IP value for a system-generated audit row, not a socket bind
+        ip_address="0.0.0.0",
         changes={
             "contract_id": contract.contract_id,
             "dry_run": dry_run,
@@ -141,7 +141,7 @@ def reprocess_contract_events(
             action="reprocess_events_failed",
             object_type="tracked_contract",
             object_id=str(contract.pk),
-            ip_address="0.0.0.0",  # nosec B104 # placeholder IP value for a system-generated audit row, not a socket bind
+            ip_address="0.0.0.0",
             changes={
                 "contract_id": contract.contract_id,
                 "last_checkpoint_id": last_checkpoint,
@@ -167,7 +167,7 @@ def reprocess_contract_events(
         action="reprocess_events_completed",
         object_type="tracked_contract",
         object_id=str(contract.pk),
-        ip_address="0.0.0.0",  # nosec B104 # placeholder IP value for a system-generated audit row, not a socket bind
+        ip_address="0.0.0.0",
         changes={
             "contract_id": result.contract_id,
             "total_events": result.total_events,

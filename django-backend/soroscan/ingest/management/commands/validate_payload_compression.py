@@ -28,10 +28,7 @@ class Command(BaseCommand):
         table_name = connection.ops.quote_name(ContractEvent._meta.db_table)
         with connection.cursor() as cursor:
             cursor.execute(
-                # table_name comes from connection.ops.quote_name() on the
-                # ContractEvent model's fixed db_table (not user input); the
-                # only interpolated value is bound as a parameter below.
-                f"SELECT id, payload FROM {table_name} "  # nosec B608 # identifier is quote_name()-quoted model table, value is parameterized
+                f"SELECT id, payload FROM {table_name} "
                 "ORDER BY timestamp DESC, id DESC LIMIT %s",
                 [limit],
             )

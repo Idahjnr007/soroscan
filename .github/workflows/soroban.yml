@@ -12,18 +12,9 @@ on:
       - 'soroban-contracts/**'
       - '.github/workflows/soroban.yml'
 
-# Superseded PR runs are cancelled; branch pushes on main/dev are allowed to finish.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-permissions:
-  contents: read
-
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
       - name: Checkout code

@@ -491,7 +491,7 @@ Emitted when the contract admin transfers ownership to a new address.
 ### REST API
 
 ```bash
-curl "https://api.soroscan.io/api/ingest/events/?contract__contract_id=C...&event_type=transfer" \
+curl "https://api.soroscan.io/api/events/?contract_id=C...&event_type=transfer" \
   -H "Authorization: ApiKey <your-key>"
 ```
 

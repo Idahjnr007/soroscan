@@ -768,7 +768,7 @@ class SoroScanClient:
         Returns:
             Batch submission result including new total event count
         """
-        url = urljoin(self.base_url, "/api/ingest/record/batch/")
+        url = urljoin(self.base_url, "/api/record-events-batch/")
         request = RecordEventsBatchRequest(events=events)
         response = self._safe_request("POST", 
             url, headers=self._get_headers(), json=request.model_dump()
@@ -786,7 +786,7 @@ class SoroScanClient:
         Returns:
             IndexerStats with the indexer's address and total events recorded
         """
-        url = urljoin(self.base_url, f"/api/ingest/indexers/{indexer}/stats/")
+        url = urljoin(self.base_url, f"/api/indexer-stats/{indexer}/")
         response = self._safe_request("GET", url, headers=self._get_headers())
         data = self._handle_response(response)
         return IndexerStats.model_validate(data)
@@ -1563,7 +1563,7 @@ class AsyncSoroScanClient:
         Returns:
             Batch submission result including new total event count
         """
-        url = urljoin(self.base_url, "/api/ingest/record/batch/")
+        url = urljoin(self.base_url, "/api/record-events-batch/")
         request = RecordEventsBatchRequest(events=events)
         response = await self._safe_request("POST", 
             url, headers=self._get_headers(), json=request.model_dump()
@@ -1581,7 +1581,7 @@ class AsyncSoroScanClient:
         Returns:
             IndexerStats with the indexer's address and total events recorded
         """
-        url = urljoin(self.base_url, f"/api/ingest/indexers/{indexer}/stats/")
+        url = urljoin(self.base_url, f"/api/indexer-stats/{indexer}/")
         response = await self._safe_request("GET", url, headers=self._get_headers())
         data = self._handle_response(response)
         return IndexerStats.model_validate(data)

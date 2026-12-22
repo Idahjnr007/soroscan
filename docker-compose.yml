@@ -35,7 +35,6 @@ services:
     build:
       context: ./django-backend
       dockerfile: Dockerfile
-      target: dev
       network: host
     container_name: soroscan-web
     command: >
@@ -79,7 +78,6 @@ services:
     build:
       context: ./django-backend
       dockerfile: Dockerfile
-      target: dev
       network: host
     container_name: soroscan-worker-high
     command: celery -A soroscan worker --loglevel=info --concurrency=4 --queues=high_priority --soft-time-limit=30
@@ -109,7 +107,6 @@ services:
     build:
       context: ./django-backend
       dockerfile: Dockerfile
-      target: dev
       network: host
     container_name: soroscan-worker-default
     command: celery -A soroscan worker --loglevel=info --concurrency=2 --queues=default --soft-time-limit=30
@@ -139,7 +136,6 @@ services:
     build:
       context: ./django-backend
       dockerfile: Dockerfile
-      target: dev
       network: host
     container_name: soroscan-worker-low
     command: celery -A soroscan worker --loglevel=info --concurrency=2 --queues=low_priority --soft-time-limit=30
@@ -169,7 +165,6 @@ services:
     build:
       context: ./django-backend
       dockerfile: Dockerfile
-      target: dev
       network: host
     container_name: soroscan-worker-backfill
     command: celery -A soroscan worker --loglevel=info --concurrency=1 --queues=backfill --soft-time-limit=30
@@ -199,7 +194,6 @@ services:
     build:
       context: ./django-backend
       dockerfile: Dockerfile
-      target: dev
       network: host
     container_name: soroscan-beat
     command: celery -A soroscan beat --loglevel=info

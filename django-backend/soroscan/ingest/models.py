@@ -392,26 +392,6 @@ class TrackedContract(models.Model):
         db_index=True,
         help_text="Last ledger sequence that was indexed for this contract",
     )
-    class ContractType(models.TextChoices):
-        TOKEN = "token", "Token"
-        NFT = "nft", "NFT"
-        DEX = "dex", "DEX"
-        LENDING = "lending", "Lending"
-        CUSTOM = "custom", "Custom"
-
-    contract_type = models.CharField(
-        max_length=16,
-        choices=ContractType.choices,
-        null=True,
-        blank=True,
-        help_text="Kind of contract; unset is reported as 'custom'",
-    )
-    creator = models.CharField(
-        max_length=56,
-        null=True,
-        blank=True,
-        help_text="Stellar address that deployed the contract",
-    )
     is_active = models.BooleanField(default=True, help_text="Whether indexing is active")
     last_event_at = models.DateTimeField(
         null=True,
@@ -1984,8 +1964,7 @@ class AdminAction(models.Model):
     object_type = models.CharField(max_length=32)
     object_id = models.CharField(max_length=255)
     timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
-    # "0.0.0.0" is a placeholder IP value written to audit rows, not a bind.
-    ip_address = models.GenericIPAddressField(default="0.0.0.0")  # nosec B104 # placeholder IP value, not a socket bind
+    ip_address = models.GenericIPAddressField(default="0.0.0.0")
     changes = models.JSONField(default=dict)
 
     class Meta:

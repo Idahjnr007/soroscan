@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useQuery, useSubscription } from "@apollo/client/react";
+import { useQuery, useSubscription } from "@apollo/client";
 
 import { GET_EVENTS, SUBSCRIBE_CONTRACT_EVENTS } from "./graphql.js";
 import {

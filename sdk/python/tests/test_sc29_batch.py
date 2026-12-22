@@ -35,9 +35,9 @@ ENTRIES = [
 
 
 def test_record_events_batch(base_url: str, httpx_mock: HTTPXMock) -> None:
-    """record_events_batch posts to /api/ingest/record/batch/ and returns response."""
+    """record_events_batch posts to /api/record-events-batch/ and returns response."""
     httpx_mock.add_response(
-        url=f"{base_url}/api/ingest/record/batch/",
+        url=f"{base_url}/api/record-events-batch/",
         json=BATCH_RESPONSE,
         status_code=202,
     )
@@ -55,7 +55,7 @@ def test_record_events_batch(base_url: str, httpx_mock: HTTPXMock) -> None:
 def test_record_events_batch_single_entry(base_url: str, httpx_mock: HTTPXMock) -> None:
     """Batch of one entry is valid."""
     httpx_mock.add_response(
-        url=f"{base_url}/api/ingest/record/batch/",
+        url=f"{base_url}/api/record-events-batch/",
         json={**BATCH_RESPONSE, "total_events": 1},
         status_code=202,
     )
@@ -77,7 +77,7 @@ def test_record_events_batch_max_entries(base_url: str, httpx_mock: HTTPXMock) -
         for _ in range(25)
     ]
     httpx_mock.add_response(
-        url=f"{base_url}/api/ingest/record/batch/",
+        url=f"{base_url}/api/record-events-batch/",
         json={**BATCH_RESPONSE, "total_events": 25},
         status_code=202,
     )
@@ -121,7 +121,7 @@ def test_record_events_batch_payload_validation_too_large() -> None:
 async def test_async_record_events_batch(base_url: str, httpx_mock: HTTPXMock) -> None:
     """Async record_events_batch posts correctly and returns response."""
     httpx_mock.add_response(
-        url=f"{base_url}/api/ingest/record/batch/",
+        url=f"{base_url}/api/record-events-batch/",
         json=BATCH_RESPONSE,
         status_code=202,
     )
@@ -142,7 +142,7 @@ async def test_async_record_events_batch_error_propagation(
     from soroscan.exceptions import SoroScanValidationError
 
     httpx_mock.add_response(
-        url=f"{base_url}/api/ingest/record/batch/",
+        url=f"{base_url}/api/record-events-batch/",
         json={"error": "Batch too large"},
         status_code=400,
     )

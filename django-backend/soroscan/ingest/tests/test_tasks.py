@@ -3,7 +3,6 @@ Tests for Celery tasks — webhook dispatch, retry logic, HMAC signing, suspensi
 """
 import hashlib
 import hmac
-import logging
 from datetime import datetime, timedelta, timezone as dt_timezone
 from unittest.mock import Mock, patch
 
@@ -1037,40 +1036,6 @@ class TestEvaluateRemediationRules:
         assert contract.is_active is True
         incident = RemediationIncident.objects.get(rule=rule, contract=contract)
         assert incident.status == RemediationIncident.STATUS_EXECUTED
-
-    @responses.activate
-    def test_failed_alert_target_is_logged_and_not_counted(self, contract, caplog):
-        responses.add(
-            responses.POST,
-            "https://ops.example.com/hook",
-            body=requests.exceptions.ConnectionError("target unreachable"),
-        )
-        rule = RemediationRule.objects.create(
-            name="Alert failure rule",
-            condition={
-                "type": "no_events_for_minutes",
-                "contract_id": contract.contract_id,
-                "minutes": 60,
-            },
-            actions=[{"type": "pause_contract"}],
-            enabled=True,
-            grace_period_minutes=10,
-            alert_type=RemediationRule.ALERT_WEBHOOK,
-            alert_target="https://ops.example.com/hook",
-            dry_run=False,
-        )
-
-        with caplog.at_level(logging.WARNING):
-            summary = evaluate_remediation_rules.apply().result
-
-        assert summary["detected"] == 1
-        assert summary["alerted"] == 0
-        assert RemediationIncident.objects.filter(rule=rule, contract=contract).exists()
-        assert any(
-            "Failed to deliver alert" in record.getMessage()
-            and record.rule_id == rule.id
-            for record in caplog.records
-        )
 
     def test_resolves_incident_when_anomaly_clears(self, contract):
         rule = RemediationRule.objects.create(

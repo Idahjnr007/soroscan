@@ -75,13 +75,6 @@ The default stack starts:
 
 The `webhook-simulator` service is behind the optional `tools` profile and is not started by the default command.
 
-Compose builds the backend `dev` target. For a production image without compilers or test packages, build the
-`production` target as documented in `docs/deployment/docker-compose.md`:
-
-```bash
-docker build --target production -t soroscan-backend:prod django-backend
-```
-
 ## 1.5 Verify container health
 
 Check container state:
@@ -107,7 +100,7 @@ The default backend port is `8000` and the frontend port is `3000`.
 Verify the API:
 
 ```bash
-curl -fsS http://localhost:8000/api/ingest/events/
+curl -fsS http://localhost:8000/api/events/
 ```
 
 Verify the frontend by opening:
@@ -173,7 +166,7 @@ docker compose down
 git switch --detach <known-good-tag-or-commit>
 docker compose up -d --build
 docker compose ps
-curl -fsS http://localhost:8000/api/ingest/events/
+curl -fsS http://localhost:8000/api/events/
 ```
 
 After verification, return to your normal branch when appropriate:
@@ -427,7 +420,7 @@ kubectl port-forward service/soroscan-backend 8000:80 -n soroscan
 In another terminal:
 
 ```bash
-curl -fsS http://127.0.0.1:8000/api/ingest/events/
+curl -fsS http://127.0.0.1:8000/api/events/
 ```
 
 A successful response confirms that the backend pod, service selector, and HTTP path are working together.

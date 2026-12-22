@@ -5,11 +5,6 @@ import {usePathname, useRouter} from 'next/navigation';
 import {ChangeEvent, useTransition} from 'react';
 import {locales} from '@/i18n';
 
-const localeLabels: Record<(typeof locales)[number], string> = {
-  en: 'English',
-  es: 'Español',
-};
-
 export function LanguageSwitcher() {
   const router = useRouter();
   const pathname = usePathname();
@@ -26,6 +21,7 @@ export function LanguageSwitcher() {
       segments[1] = nextLocale;
     } else {
       // If no locale, add it
+      // If, add it
       segments.splice(1, 0, nextLocale);
     }
     
@@ -45,11 +41,8 @@ export function LanguageSwitcher() {
         onChange={onSelectChange}
         className="appearance-none bg-terminal-black border border-terminal-green/30 text-terminal-green px-3 py-1 pr-8 rounded text-sm focus:outline-none focus:border-terminal-green cursor-pointer hover:bg-terminal-green/10 transition-colors"
       >
-        {locales.map((loc) => (
-          <option key={loc} value={loc}>
-            {localeLabels[loc]}
-          </option>
-        ))}
+        <option value="en">English</option>
+        <option value="es">Español</option>
       </select>
       <svg
         className="absolute right-2 w-4 h-4 text-terminal-green pointer-events-none"

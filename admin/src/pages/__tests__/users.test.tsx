@@ -2,7 +2,7 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import UsersPage from "../pages/users";
+import UsersPage from "../users";
 
 describe("UsersPage", () => {
   it("renders the user management page title", () => {
@@ -12,7 +12,7 @@ describe("UsersPage", () => {
 
   it("truncates long user emails with max-w-[180px] and sets title attribute for tooltip", () => {
     render(<UsersPage />);
-
+    
     const longEmail = "alexander.christopher.montgomery.jr@extremely-long-subdomain.enterprise-domain.com";
     const emailCell = screen.getByTestId("user-email-usr_1");
 

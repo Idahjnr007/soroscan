@@ -481,7 +481,7 @@ describe("deleteWebhook()", () => {
 describe("testWebhook()", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("sends POST to /v1/webhooks/{id}/test and returns status", async () => {
+  it("sends POST to /api/webhooks/{id}/test/ and returns status", async () => {
     mockFetch({ status: "test_webhook_queued" });
     const result = await makeClient("key").testWebhook("wh_001");
 
@@ -491,7 +491,7 @@ describe("testWebhook()", () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe(`${BASE_URL}/v1/webhooks/wh_001/test`);
+    expect(url).toBe(`${BASE_URL}/api/webhooks/wh_001/test/`);
     expect(init.method).toBe("POST");
   });
 

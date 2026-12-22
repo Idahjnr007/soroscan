@@ -146,21 +146,6 @@ export interface RecordStructuredEventResponse {
   error?: string;
 }
 
-/** Input for submitting a plain, unstructured event. */
-export interface RecordEventParams {
-  contractId: ContractId;
-  eventType: EventType;
-  /** SHA-256 payload hash encoded as exactly 64 hexadecimal characters. */
-  payloadHash: string;
-}
-
-export interface RecordEventResponse {
-  status: "submitted" | "failed";
-  txHash?: string;
-  transactionStatus: string;
-  error?: string;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Contracts
 // ─────────────────────────────────────────────────────────────────────────────

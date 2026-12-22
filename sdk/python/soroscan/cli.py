@@ -7,7 +7,7 @@ import json
 import os
 import sys
 from collections.abc import Iterable
-from typing import Any, Callable, cast
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -352,8 +352,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        handler = cast(Callable[[argparse.Namespace], int], args.func)
-        return handler(args)
+        return args.func(args)
     except (SoroScanError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

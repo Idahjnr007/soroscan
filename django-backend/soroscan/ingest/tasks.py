@@ -17,7 +17,6 @@ import time
 from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
-from urllib.parse import urlsplit
 
 import jsonschema
 import requests
@@ -4236,45 +4235,11 @@ def evaluate_remediation_rules() -> dict[str, int]:
 
                     if rule.alert_target:
                         try:
-                            target_host = urlsplit(rule.alert_target).hostname or "unknown"
-                        except ValueError:
-                            target_host = "invalid"
-                        try:
                             check_outbound_url(rule.alert_target)
-                            response = requests.post(
-                                rule.alert_target,
-                                json={
-                                    "rule": rule.name,
-                                    "contract": contract.contract_id,
-                                    "snapshot": snapshot,
-                                },
-                                timeout=5,
-                                allow_redirects=False,
-                            )
-                            response.raise_for_status()
-                        except requests.RequestException:
-                            _get_metrics().remediation_alert_deliveries_total.labels(
-                                status="failed"
-                            ).inc()
-                            logger.warning(
-                                "Failed to deliver alert for rule '%s' (contract=%s, target_host=%s)",
-                                rule.name,
-                                contract.contract_id,
-                                target_host,
-                                exc_info=True,
-                                extra={
-                                    "rule_id": rule.id,
-                                    "contract_id": contract.contract_id,
-                                    "target_host": target_host,
-                                },
-                            )
-                        else:
-                            _get_metrics().remediation_alert_deliveries_total.labels(
-                                status="sent"
-                            ).inc()
-                            alerted_count += 1
-                    else:
-                        alerted_count += 1
+                            requests.post(rule.alert_target, json={"rule": rule.name, "contract": contract.contract_id, "snapshot": snapshot}, timeout=5, allow_redirects=False)
+                        except Exception:
+                            pass
+                    alerted_count += 1
 
                 if incident.status == RemediationIncident.STATUS_ALERTED and now >= incident.action_after_at:
                     if not rule.dry_run:

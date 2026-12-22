@@ -6,18 +6,9 @@ on:
   pull_request:
     branches: [main, dev]
 
-permissions:
-  contents: read
-
-# Superseded PR runs are cancelled; branch pushes on main/dev are allowed to finish.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v7
@@ -25,7 +16,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 20
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
