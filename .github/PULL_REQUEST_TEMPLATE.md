@@ -25,6 +25,7 @@ Closes #
 - [ ] `ruff` / `black` (Python), ESLint / Prettier (TS), `cargo fmt` + `clippy` (Rust) all pass
 - [ ] Tests pass locally (`pytest` / `pnpm test` / `cargo test`)
 - [ ] Documentation updated (if applicable)
+- [ ] Tool version changes are reflected in `CONTRIBUTING.md` and `docs/contributing/developer-onboarding.md`
 - [ ] Conventional Commit message format used
 - [ ] PR targets the `dev` integration branch
 - [ ] No secrets, credentials, or `.env` files included

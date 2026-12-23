@@ -7,22 +7,21 @@ It includes local setup, running the full stack, understanding the codebase, and
 
 ## 1. Prerequisites
 
-Install the following tools on your machine:
+Install the tools needed for your contribution. The versions below reflect the
+repository's CI, container images, and Rust toolchain pin.
 
-1. Python 3.12+
-1. Node.js 18+
-1. Docker Engine and Docker Compose
-1. Git
+| Tool | Supported version | Source of truth | Check |
+| --- | --- | --- | --- |
+| Git | Current 2.x release; not pinned by this repository | [Compose CI](../../.github/workflows/compose-build.yml) uses a GitHub-hosted runner; no Git version is pinned | `git --version` |
+| Python | 3.12 for the backend; the Python SDK CI also tests 3.11–3.13 | [Django CI](../../.github/workflows/django.yml), [backend Dockerfile](../../django-backend/Dockerfile), [SDK CI matrix](../../.github/workflows/sdk-python-tests.yml) | `python --version` |
+| Node.js | 22 or newer for the frontend; admin CI uses 20 and SDK CI tests 22/24 | [Frontend CI](../../.github/workflows/frontend-ci.yml), [admin CI](../../.github/workflows/admin-ci.yml), [TypeScript SDK CI](../../.github/workflows/sdk-typescript-tests.yml), [frontend Dockerfile](../../soroscan-frontend/Dockerfile.frontend), [frontend package.json](../../soroscan-frontend/package.json) | `node --version` |
+| pnpm | 10.x; CI selects major 10, the frontend image pins 10.30.2, and `package.json` declares 10.5.2 | [Frontend CI](../../.github/workflows/frontend-ci.yml), [frontend Dockerfile](../../soroscan-frontend/Dockerfile.frontend), [frontend package.json](../../soroscan-frontend/package.json) | `pnpm --version` |
+| Docker Engine | 20.10 or newer | [Deployment prerequisites](../DEPLOYMENT.md); CI uses the runner-provided Docker version | `docker --version` |
+| Docker Compose | v2 (`docker compose`) | [Deployment prerequisites](../DEPLOYMENT.md), [Compose CI](../../.github/workflows/compose-build.yml) | `docker compose version` |
+| Rust and Cargo | 1.85.0; Soroban contracts use the `wasm32v1-none` target | [Rust toolchain pin](../../soroban-contracts/rust-toolchain.toml), [Soroban CI](../../.github/workflows/soroban.yml) | From `soroban-contracts/`: `rustc --version && cargo --version && rustup target list --installed` |
 
-Open a terminal and confirm versions:
-
-```bash
-python --version
-node --version
-docker --version
-docker compose version
-git --version
-```
+Rust and Cargo are only required for contract contributions. Update this table
+and [`CONTRIBUTING.md`](../../CONTRIBUTING.md) whenever a supported tool version changes.
 
 ### Recommended Platform
 
