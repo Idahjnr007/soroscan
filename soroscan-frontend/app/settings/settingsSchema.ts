@@ -20,7 +20,11 @@ export const NotificationPrefsSchema = z.object({
   email: z.boolean().optional(),
   inApp: z.boolean().optional(),
   webhook: z.boolean().optional(),
-  webhookUrl: z.string().url({ message: "webhookUrl must be a valid URL" }).or(z.literal("")).optional(),
+  webhookUrl: z
+    .string()
+    .url({ error: "webhookUrl must be a valid URL" })
+    .or(z.literal(""))
+    .optional(),
 });
 
 export const APIKeySchema = z.object({
@@ -34,7 +38,9 @@ export const APIKeySchema = z.object({
 export const OrgSettingsSchema = z.object({
   /** Schema version — bump when breaking changes are introduced */
   version: z.literal(1),
-  exportedAt: z.string().datetime({ message: "exportedAt must be an ISO-8601 datetime" }),
+  exportedAt: z
+    .string()
+    .datetime({ error: "exportedAt must be an ISO-8601 datetime" }),
   theme: ThemeSchema.optional(),
   display: DisplaySettingsSchema.optional(),
   notifications: NotificationPrefsSchema.optional(),
