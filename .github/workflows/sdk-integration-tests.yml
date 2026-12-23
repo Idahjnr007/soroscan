@@ -5,18 +5,28 @@
 #
 # Triggers
 # --------
-# - Every push/PR to main or dev (full matrix)
-# - Manual dispatch with configurable parameters
+# - Push/PR to main or dev touching sdk/**, django-backend/**, or .github/workflows/**
+# - Manual dispatch with configurable parameters:
+#     gh workflow run "SDK Integration Tests" --ref <branch-name>
 #
-# Skip logic
-# ----------
-# Individual SDK tests are guarded by their own skip conditions
-# (SOROSCAN_INTEGRATION_TEST_URL unset → all tests skip).  The workflow
-# sets this variable, so tests run in CI but remain skippable locally.
+# Skip logic & required check (Issue #2219)
+# -----------------------------------------
+# The `changes` job sets `integration=true` only when SDK or backend code files
+# change (or on workflow_dispatch). The `status` job ("SDK integration status")
+# is the single job to mark as required in branch protection:
+# - When `integration != 'true'` (e.g. workflow-only PRs), it exits 0 while
+#   explicitly printing `skipped: no SDK or backend changes`, emitting a notice,
+#   and writing a job summary with the manual dispatch command.
+# - When `integration == 'true'`, it fails if `backend` or any enabled SDK job
+#   failed, was cancelled, or was unexpectedly skipped.
+#
+# Individual SDK tests are also guarded by their own skip conditions
+# (SOROSCAN_INTEGRATION_TEST_URL unset → all tests skip). The workflow sets
+# this variable, so tests run in CI but remain skippable locally.
 #
 # Matrix strategy
 # ---------------
-# Both SDKs share the same live backend.  They run in parallel to shorten
+# Both SDKs share the same live backend. They run in parallel to shorten
 # total CI wall-clock time.
 
 name: SDK Integration Tests
@@ -27,13 +37,13 @@ on:
     paths:
       - "sdk/**"
       - "django-backend/**"
-      - ".github/workflows/sdk-integration-tests.yml"
+      - ".github/workflows/**"
   pull_request:
     branches: [main, dev]
     paths:
       - "sdk/**"
       - "django-backend/**"
-      - ".github/workflows/sdk-integration-tests.yml"
+      - ".github/workflows/**"
   workflow_dispatch:
     inputs:
       python_sdk:
@@ -220,7 +230,7 @@ jobs:
           exit 1
 
       # The outputs are available to dependent jobs through the GitHub Actions
-      # context.  We cannot export step-scoped env vars across jobs directly,
+      # context. We cannot export step-scoped env vars across jobs directly,
       # so we rely on the well-known localhost port (8000) and pass the API
       # key through job outputs.
       - name: Export API key to job output
@@ -439,3 +449,84 @@ jobs:
           name: typescript-sdk-integration-results
           path: sdk/typescript/test-results/
           retention-days: 7
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Required status check aggregator (Issue #2219)
+  # ──────────────────────────────────────────────────────────────────────────
+  status:
+    name: SDK integration status
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [changes, backend, python-sdk-integration, typescript-sdk-integration]
+    if: ${{ always() && !cancelled() }}
+    steps:
+      - name: Report SDK integration test outcome
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          INTEGRATION_NEEDED: ${{ needs.changes.outputs.integration }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          PYTHON_RESULT: ${{ needs.python-sdk-integration.result }}
+          TYPESCRIPT_RESULT: ${{ needs.typescript-sdk-integration.result }}
+          RUN_PYTHON_INPUT: ${{ inputs.python_sdk }}
+          RUN_TYPESCRIPT_INPUT: ${{ inputs.typescript_sdk }}
+        run: |
+          set -euo pipefail
+
+          echo "event=$EVENT_NAME changes=$CHANGES_RESULT integration=$INTEGRATION_NEEDED"
+          echo "backend=$BACKEND_RESULT python=$PYTHON_RESULT typescript=$TYPESCRIPT_RESULT"
+
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "::error::Detect SDK code changes job did not succeed (result=$CHANGES_RESULT)."
+            exit 1
+          fi
+
+          if [[ "$INTEGRATION_NEEDED" != "true" ]]; then
+            echo "skipped: no SDK or backend changes"
+            echo "::notice title=SDK Integration Tests::skipped: no SDK or backend changes. Run manually with: gh workflow run \"SDK Integration Tests\""
+            {
+              echo "### SDK Integration Tests: skipped"
+              echo ""
+              echo "skipped: no SDK or backend changes"
+              echo ""
+              echo "No integration tests ran for this change; this result is **not** a full test pass."
+              echo ""
+              echo "To run the full suite manually against a branch:"
+              echo ""
+              echo '```bash'
+              echo 'gh workflow run "SDK Integration Tests" --ref <branch-name>'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          failed=0
+
+          check_required_job() {
+            local job_name="$1"
+            local job_result="$2"
+            if [[ "$job_result" != "success" ]]; then
+              echo "::error::$job_name did not succeed (result=$job_result) when integration tests were required."
+              failed=1
+            fi
+          }
+
+          check_required_job "backend" "$BACKEND_RESULT"
+
+          if [[ "$EVENT_NAME" != "workflow_dispatch" || "$RUN_PYTHON_INPUT" == "true" ]]; then
+            check_required_job "python-sdk-integration" "$PYTHON_RESULT"
+          elif [[ "$PYTHON_RESULT" != "skipped" ]]; then
+            check_required_job "python-sdk-integration" "$PYTHON_RESULT"
+          fi
+
+          if [[ "$EVENT_NAME" != "workflow_dispatch" || "$RUN_TYPESCRIPT_INPUT" == "true" ]]; then
+            check_required_job "typescript-sdk-integration" "$TYPESCRIPT_RESULT"
+          elif [[ "$TYPESCRIPT_RESULT" != "skipped" ]]; then
+            check_required_job "typescript-sdk-integration" "$TYPESCRIPT_RESULT"
+          fi
+
+          if [[ "$failed" -ne 0 ]]; then
+            exit 1
+          fi
+
+          echo "All required SDK integration jobs succeeded."

@@ -147,6 +147,34 @@ When opening a PR, fill out the template carefully:
   status) before merging.
 - **Reviews**: At least **one review approval** from a core maintainer is required.
 
+#### SDK Integration Tests Required Check
+
+In `.github/workflows/sdk-integration-tests.yml`, configure **`SDK integration status`** as the single required status
+check in repository branch protection—do **not** mark the individual `Launch test backend`, `Python SDK integration`, or
+`TypeScript SDK integration` jobs as required directly.
+
+- **When SDK or backend code changes:** the `changes` job sets `integration=true`, the backend and both SDK jobs run,
+  and **`SDK integration status`** fails if any required job failed, was cancelled, or was unexpectedly skipped.
+- **When only workflow files (or non-code files) change:** the `changes` job sets `integration=false`, the integration
+  jobs are skipped, and **`SDK integration status`** explicitly prints `skipped: no SDK or backend changes` with a
+  notice annotation and job summary so reviewers never mistake a skipped run for a full pass.
+- **Path-filter note for branch protection:** the workflow triggers on `sdk/**`, `django-backend/**`, and
+  `.github/workflows/**`. If branch protection requires `SDK integration status` on pull requests that touch none of
+  those paths (such as docs-only PRs), remove `paths:` from `on.pull_request` in the workflow so the check always
+  reports.
+
+To run the full SDK integration suite manually (for example, on a workflow-only PR):
+
+```bash
+gh workflow run "SDK Integration Tests" --ref <branch-name>
+```
+
+You can also target a single SDK using workflow inputs:
+
+```bash
+gh workflow run "SDK Integration Tests" --ref <branch-name> -f python_sdk=true -f typescript_sdk=false
+```
+
 ### 4.4 How to Respond to Review Feedback
 
 - **Address Comments**: Reply to each thread. If you make a code change, push it to your feature branch; the PR will

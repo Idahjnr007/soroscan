@@ -174,3 +174,26 @@ spec:
       ports:
         - protocol: TCP
           port: 80
+
+---
+# Allow the ingress controller to reach the dashboard under default deny.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: soroscan-allow-frontend-ingress
+  namespace: soroscan
+spec:
+  podSelector:
+    matchLabels:
+      app: soroscan
+      component: frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 3000

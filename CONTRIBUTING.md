@@ -874,6 +874,39 @@ Accepted contributions are normally merged according to the maintainers' reposit
 
 ---
 
+## Dependency & License Policy
+
+Pull requests that modify dependencies are checked automatically by the `Dependency Review` workflow
+(`.github/workflows/dependency-review.yml`).
+
+### Vulnerability Gate
+
+- Any newly added dependency with a known advisory at **`high`** or **`critical`** severity fails the pull request
+  check (`fail-on-severity: high`).
+- Upgrade to a patched version or discuss an exception with the maintainers before merging.
+
+### License Deny-List
+
+Pull requests must not introduce dependencies under strong copyleft licenses that conflict with SoroScan's licensing
+requirements. The current deny-list is enforced via `deny-licenses` in `.github/workflows/dependency-review.yml`:
+
+| SPDX Identifier | License |
+| --- | --- |
+| `AGPL-3.0` | GNU Affero General Public License v3.0 (legacy SPDX ID) |
+| `AGPL-3.0-only` | GNU Affero General Public License v3.0 only |
+| `AGPL-3.0-or-later` | GNU Affero General Public License v3.0 or later |
+| `GPL-3.0` | GNU General Public License v3.0 (legacy SPDX ID) |
+| `GPL-3.0-only` | GNU General Public License v3.0 only |
+| `GPL-3.0-or-later` | GNU General Public License v3.0 or later |
+
+This starter list covers strong copyleft licenses (`AGPL-3.0` and `GPL-3.0` variants) and should be updated when
+maintainers approve additions or exceptions.
+
+> **Repository requirement:** GitHub's **Dependency graph** must be enabled in the repository settings for dependency
+> review to run.
+
+---
+
 ## Security Issues
 
 **Do not open a public issue for security vulnerabilities.**

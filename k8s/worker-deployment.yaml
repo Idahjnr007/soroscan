@@ -20,8 +20,18 @@ spec:
     spec:
       serviceAccountName: soroscan
       automountServiceAccountToken: false
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
       containers:
         - name: worker
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
           image: soroscan/backend:v1.0.0
           imagePullPolicy: IfNotPresent
           command: ["sh", "-c"]
@@ -51,6 +61,7 @@ spec:
               memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 1000
             capabilities:
@@ -58,6 +69,8 @@ spec:
                 - ALL
       securityContext:
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -81,8 +94,18 @@ spec:
     spec:
       serviceAccountName: soroscan
       automountServiceAccountToken: false
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
       containers:
         - name: worker
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
           image: soroscan/backend:v1.0.0
           imagePullPolicy: IfNotPresent
           command: ["sh", "-c"]
@@ -112,6 +135,7 @@ spec:
               memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 1000
             capabilities:
@@ -119,6 +143,8 @@ spec:
                 - ALL
       securityContext:
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -142,8 +168,18 @@ spec:
     spec:
       serviceAccountName: soroscan
       automountServiceAccountToken: false
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
       containers:
         - name: worker
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
           image: soroscan/backend:v1.0.0
           imagePullPolicy: IfNotPresent
           command: ["sh", "-c"]
@@ -173,6 +209,7 @@ spec:
               memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 1000
             capabilities:
@@ -180,6 +217,8 @@ spec:
                 - ALL
       securityContext:
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -203,8 +242,18 @@ spec:
     spec:
       serviceAccountName: soroscan
       automountServiceAccountToken: false
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
       containers:
         - name: worker-backfill
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
           image: soroscan/backend:v1.0.0
           imagePullPolicy: IfNotPresent
           command: ["sh", "-c"]
@@ -234,6 +283,7 @@ spec:
               memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 1000
             capabilities:
@@ -241,3 +291,5 @@ spec:
                 - ALL
       securityContext:
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault

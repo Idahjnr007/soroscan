@@ -98,7 +98,7 @@ jobs:
           SECRET_KEY: ci-only-deployment-check-key-0123456789abcdefghijklmnopqrstuvwxyz0123456789
           DEBUG: 'False'
           ALLOWED_HOSTS: ci.soroscan.example
-          SOROBAN_RPC_URL: https://soroban-testnet.stellar.org
+          SOROBAN_RPC_URL: [https://soroban-testnet.stellar.org](https://soroban-testnet.stellar.org)
           STELLAR_NETWORK_PASSPHRASE: "Test SDF Network ; September 2015"
           SOROSCAN_CONTRACT_ID: CCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
           LOG_FORMAT: ""
@@ -115,7 +115,7 @@ jobs:
           DEBUG: 'False'
           DJANGO_SETTINGS_MODULE: soroscan.settings_test
           CELERY_TASK_ALWAYS_EAGER: 'True'
-          SOROBAN_RPC_URL: https://soroban-testnet.stellar.org
+          SOROBAN_RPC_URL: [https://soroban-testnet.stellar.org](https://soroban-testnet.stellar.org)
           STELLAR_NETWORK_PASSPHRASE: "Test SDF Network ; September 2015"
           SOROSCAN_CONTRACT_ID: CCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
           WEBHOOK_DELIVERY_RETENTION_DAYS: "30"
@@ -133,21 +133,35 @@ jobs:
           DEBUG: 'False'
           DJANGO_SETTINGS_MODULE: soroscan.settings_test
           CELERY_TASK_ALWAYS_EAGER: 'True'
-          SOROBAN_RPC_URL: https://soroban-testnet.stellar.org
+          SOROBAN_RPC_URL: [https://soroban-testnet.stellar.org](https://soroban-testnet.stellar.org)
           STELLAR_NETWORK_PASSPHRASE: "Test SDF Network ; September 2015"
           SOROSCAN_CONTRACT_ID: CCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
           WEBHOOK_DELIVERY_RETENTION_DAYS: "30"
           LOG_FORMAT: ""
           SENTRY_DSN: ""
         # Single canonical coverage threshold (see header comment). Issue #1678.
+        # Issue #2218: run parallelisable tests with pytest-xdist, then run any
+        # tests marked `serial` sequentially while appending coverage data.
         run: |
-          python -m pytest \
+          python -m pytest -n 4 -m "not serial" \
             --cov=soroscan \
-            --cov-report=xml \
-            --cov-report=term-missing \
-            --cov-report=html \
-            --cov-report=json \
-            --cov-fail-under=80
+            --cov-report= \
+            --cov-fail-under=0
+
+          serial_rc=0
+          python -m pytest -n 0 -m serial \
+            --cov=soroscan \
+            --cov-append \
+            --cov-report= \
+            --cov-fail-under=0 || serial_rc=$?
+          if [ "$serial_rc" -ne 0 ] && [ "$serial_rc" -ne 5 ]; then
+            exit "$serial_rc"
+          fi
+
+          python -m coverage xml
+          python -m coverage html
+          python -m coverage json
+          python -m coverage report --fail-under=80
 
       - name: Lint with ruff
         working-directory: ./django-backend
@@ -196,6 +210,7 @@ jobs:
         run: python3 scripts/check_env_example.py --self-test
       - name: Check .env.example covers settings.py reads
         run: python3 scripts/check_env_example.py
+
   migration-rollbacks:
     name: Migration rollback tests
     runs-on: ubuntu-latest
@@ -251,4 +266,4 @@ jobs:
           DEBUG: 'False'
           DJANGO_SETTINGS_MODULE: soroscan.settings_test
           CELERY_TASK_ALWAYS_EAGER: 'True'
-        run: python -m pytest -m migration -v
+        run: python -m pytest -n 0 -m migration -v

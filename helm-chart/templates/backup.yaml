@@ -39,8 +39,14 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "soroscan.serviceAccountName" . }}
+          volumes:
+            - name: tmp
+              emptyDir: {}
           containers:
             - name: pg-backup
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
               image: {{ .Values.backup.image }}
               imagePullPolicy: {{ .Values.backup.pullPolicy }}
               command: ["/scripts/pg_backup.sh"]
@@ -55,4 +61,6 @@ spec:
                 {{- toYaml .Values.backup.securityContext | nindent 16 }}
           securityContext:
             fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
 {{- end }}

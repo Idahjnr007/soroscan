@@ -1,0 +1,54 @@
+{{- $backend := printf "%s-backend" (include "soroscan.fullname" .) -}}
+{{- $selector := printf "app.kubernetes.io/instance=%s,app.kubernetes.io/name=%s,component=backend" .Release.Name (include "soroscan.name" .) -}}
+SoroScan release {{ .Release.Name }} in namespace {{ .Release.Namespace }}
+
+{{ if .Values.secrets.create -}}
+{{- $key := get (default dict .Values.secrets.data) "SECRET_KEY" | default "" | toString | trim -}}
+{{- if has $key (list "" "change-me" "django-insecure-change-this-in-production" "secret" "changeme" "insecure") -}}
+WARNING: Replace the missing or default Django SECRET_KEY before production use.
+
+{{ end -}}
+{{ end -}}
+{{- $routed := false -}}
+{{- if .Values.ingress.enabled -}}
+{{- range .Values.ingress.hosts -}}
+{{- $host := .host -}}
+{{- $scheme := "http" -}}
+{{- range $.Values.ingress.tls -}}
+{{- if has $host (.hosts | default list) -}}
+{{- $scheme = "https" -}}
+{{- end -}}
+{{- end -}}
+{{- if $host -}}
+Ingress: {{ $scheme }}://{{ $host }}
+{{ range .paths -}}
+{{- if and (eq .path "/") (eq (default "Prefix" .pathType) "Prefix") -}}
+{{- $routed = true -}}
+Health: {{ $scheme }}://{{ $host }}/health/
+Readiness: {{ $scheme }}://{{ $host }}/ready/
+{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if not $routed -}}
+Forward the backend service in a separate terminal
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ $backend }} 8080:{{ .Values.service.port }}
+
+Health: http://localhost:8080/health/
+Readiness: http://localhost:8080/ready/
+{{ end }}
+Migrations run automatically in the migrate init container on each backend pod.
+Check the rollout, migration exit codes (0 means success) and logs
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ $backend }}
+  kubectl -n {{ .Release.Namespace }} get pods -l '{{ $selector }}' -o 'custom-columns=POD:.metadata.name,MIGRATE_EXIT:.status.initContainerStatuses[?(@.name=="migrate")].state.terminated.exitCode'
+  kubectl -n {{ .Release.Namespace }} logs -l '{{ $selector }}' -c migrate --prefix
+
+Check both endpoints through the backend service
+  helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }}
+{{- if .Values.networkPolicy.enabled }}
+
+Network policies must allow DNS and traffic from component=test-connection
+to the backend on TCP {{ .Values.networkPolicy.backendPort }}. Check the chart's
+additional ingress and egress rules if the test times out.
+{{- end }}

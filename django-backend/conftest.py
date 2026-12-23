@@ -39,6 +39,27 @@ def enable_db_access_for_all_tests(db):
     pass
 
 
+class _SerialMigrationMarkerPlugin:
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_collection_modifyitems(self, items):
+        """Mark migration rollback tests as serial before `-m` filtering runs.
+
+        Running them in parallel with pytest-xdist would let their
+        forward/rollback dance break schemas for sibling tests on the same
+        worker.
+        """
+        name = "test_migration_rollbacks.py"
+        for item in items:
+            if item.path.name == name:
+                item.add_marker(pytest.mark.serial)
+
+
+def pytest_configure(config):
+    config.pluginmanager.register(
+        _SerialMigrationMarkerPlugin(), "serial-migration-marker"
+    )
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(items):
     """Run the migration rollback tests after all other tests.
