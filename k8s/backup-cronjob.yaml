@@ -24,8 +24,14 @@ spec:
             component: pg-backup
         spec:
           restartPolicy: OnFailure
+          volumes:
+            - name: tmp
+              emptyDir: {}
           containers:
             - name: pg-backup
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
               # Uses official postgres image which includes pg_dump + aws-cli
               image: soroscan/pg-backup:latest  # See scripts/backup/Dockerfile
               imagePullPolicy: IfNotPresent
@@ -44,6 +50,7 @@ spec:
                   memory: 128Mi
               securityContext:
                 allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
                 runAsNonRoot: true
                 runAsUser: 999  # postgres user
                 capabilities:
@@ -51,3 +58,5 @@ spec:
                     - ALL
           securityContext:
             fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault

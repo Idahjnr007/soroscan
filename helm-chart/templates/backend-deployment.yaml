@@ -39,8 +39,22 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
+        - name: staticfiles
+          emptyDir: {}
       initContainers:
         - name: migrate
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
           image: {{ include "soroscan.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["python", "manage.py", "migrate", "--noinput"]
@@ -53,6 +67,15 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
         - name: collectstatic
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
+            - name: staticfiles
+              mountPath: /app/staticfiles
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
           image: {{ include "soroscan.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["python", "manage.py", "collectstatic", "--noinput"]
@@ -66,6 +89,13 @@ spec:
             {{- toYaml .Values.resources | nindent 12 }}
       containers:
         - name: backend
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
+            - name: staticfiles
+              mountPath: /app/staticfiles
           image: {{ include "soroscan.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command:

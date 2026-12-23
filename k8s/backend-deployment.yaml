@@ -19,9 +19,21 @@ spec:
     spec:
       serviceAccountName: soroscan
       automountServiceAccountToken: false
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
+        - name: staticfiles
+          emptyDir: {}
       initContainers:
         # Run migrations before starting the backend
         - name: migrate
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
           image: soroscan/backend:v1.0.0  # Replace with your image registry and tag
           imagePullPolicy: IfNotPresent
           command: ["python", "manage.py", "migrate", "--noinput"]
@@ -40,6 +52,7 @@ spec:
               memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 1000
             capabilities:
@@ -48,6 +61,13 @@ spec:
         
         # Collect static files
         - name: collectstatic
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
+            - name: staticfiles
+              mountPath: /app/staticfiles
           image: soroscan/backend:v1.0.0  # Replace with your image registry and tag
           imagePullPolicy: IfNotPresent
           command: ["python", "manage.py", "collectstatic", "--noinput"]
@@ -66,6 +86,7 @@ spec:
               memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 1000
             capabilities:
@@ -74,6 +95,13 @@ spec:
       
       containers:
         - name: backend
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
+            - name: staticfiles
+              mountPath: /app/staticfiles
           image: soroscan/backend:v1.0.0  # Replace with your image registry and tag
           imagePullPolicy: IfNotPresent
           command:
@@ -134,6 +162,7 @@ spec:
               memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 1000
             capabilities:
@@ -142,3 +171,5 @@ spec:
       
       securityContext:
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault

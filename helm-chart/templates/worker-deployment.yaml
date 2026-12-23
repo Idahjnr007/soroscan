@@ -40,8 +40,18 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
       containers:
         - name: worker
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
           image: {{ include "soroscan.image" $ }}
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
           command:

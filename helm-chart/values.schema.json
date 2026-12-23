@@ -1,0 +1,779 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SoroScan Helm chart values",
+  "description": "Validation schema for helm-chart/values.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "image",
+    "replicaCount",
+    "serviceAccount",
+    "service",
+    "ingress",
+    "config",
+    "env",
+    "secrets",
+    "probes",
+    "resources",
+    "celery",
+    "backup",
+    "autoscaling",
+    "podDisruptionBudget",
+    "serviceMonitor",
+    "networkPolicy"
+  ],
+  "properties": {
+    "nameOverride": {
+      "type": "string",
+      "description": "Override the chart name used in resource names and labels."
+    },
+    "fullnameOverride": {
+      "type": "string",
+      "description": "Override the full release resource name."
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "tag", "pullPolicy"],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Backend, worker, and beat image repository."
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Pinned image tag."
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"],
+          "description": "Kubernetes image pull policy."
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "description": "Image pull secrets for all pods.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Secret name."
+          }
+        }
+      }
+    },
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of backend replicas when autoscaling is disabled."
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["create", "annotations", "name"],
+      "properties": {
+        "create": {
+          "type": "boolean",
+          "description": "Create a ServiceAccount for the chart."
+        },
+        "annotations": {
+          "type": "object",
+          "description": "Annotations added to the ServiceAccount.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": "string",
+          "description": "Existing ServiceAccount name, or the name to create."
+        }
+      }
+    },
+    "podAnnotations": {
+      "type": "object",
+      "description": "Annotations added to backend, worker, and beat pods.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "podSecurityContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pod-level security context.",
+      "required": ["fsGroup"],
+      "properties": {
+        "fsGroup": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Filesystem group ID."
+        }
+      }
+    },
+    "securityContext": {
+      "$ref": "#/definitions/containerSecurityContext",
+      "description": "Container-level security context for backend, workers, and beat."
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "port", "targetPort", "annotations"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["ClusterIP", "NodePort", "LoadBalancer", "ExternalName"],
+          "description": "Kubernetes Service type."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "Service port."
+        },
+        "targetPort": {
+          "type": ["string", "integer"],
+          "description": "Container port name or number."
+        },
+        "annotations": {
+          "type": "object",
+          "description": "Annotations added to the Service.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "className", "annotations", "hosts", "tls"],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Create an Ingress resource."
+        },
+        "className": {
+          "type": "string",
+          "description": "Ingress class name."
+        },
+        "annotations": {
+          "type": "object",
+          "description": "Annotations added to the Ingress.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "hosts": {
+          "type": "array",
+          "description": "Ingress host rules.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["host", "paths"],
+            "properties": {
+              "host": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Hostname."
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["path", "pathType"],
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "URL path."
+                    },
+                    "pathType": {
+                      "type": "string",
+                      "enum": ["Exact", "Prefix", "ImplementationSpecific"],
+                      "description": "Ingress path matching type."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tls": {
+          "type": "array",
+          "description": "Ingress TLS entries.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "hosts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "secretName": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "description": "Non-sensitive environment variables rendered into the ConfigMap.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "env": {
+      "type": "object",
+      "description": "Extra environment variables appended to the ConfigMap.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["create", "existingSecret", "data"],
+      "properties": {
+        "create": {
+          "type": "boolean",
+          "description": "Create a Secret from secrets.data."
+        },
+        "existingSecret": {
+          "type": "string",
+          "description": "Use an existing Secret instead of creating one."
+        },
+        "data": {
+          "type": "object",
+          "description": "Secret values written to the chart-managed Secret.",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "properties": {
+            "SECRET_KEY": {
+              "type": "string"
+            },
+            "DATABASE_URL": {
+              "type": "string"
+            },
+            "REDIS_URL": {
+              "type": "string"
+            },
+            "SOROSCAN_CONTRACT_ID": {
+              "type": "string"
+            },
+            "INDEXER_SECRET_KEY": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "create": {
+            "const": true
+          }
+        },
+        "required": ["create"]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": ["SECRET_KEY", "DATABASE_URL", "REDIS_URL"],
+            "properties": {
+              "SECRET_KEY": {
+                "minLength": 1
+              },
+              "DATABASE_URL": {
+                "minLength": 1
+              },
+              "REDIS_URL": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "existingSecret": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["readiness", "liveness"],
+      "properties": {
+        "readiness": {
+          "$ref": "#/definitions/probe"
+        },
+        "liveness": {
+          "$ref": "#/definitions/probe"
+        }
+      }
+    },
+    "resources": {
+      "$ref": "#/definitions/resources",
+      "description": "Backend and migration container resources."
+    },
+    "celery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workers", "beat"],
+      "properties": {
+        "workers": {
+          "type": "object",
+          "description": "Celery worker deployments keyed by worker name.",
+          "additionalProperties": {
+            "$ref": "#/definitions/celeryWorker"
+          }
+        },
+        "beat": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "resources"],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            }
+          }
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "schedule",
+        "image",
+        "pullPolicy",
+        "backoffLimit",
+        "activeDeadlineSeconds",
+        "successfulJobsHistoryLimit",
+        "failedJobsHistoryLimit",
+        "config",
+        "securityContext",
+        "resources"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Deploy the PostgreSQL backup CronJob and ConfigMap."
+        },
+        "schedule": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Cron schedule in the cluster timezone."
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "tag"],
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Backup image repository."
+            },
+            "tag": {
+              "type": "string",
+              "description": "Pinned backup image tag; empty defaults to .Chart.AppVersion."
+            }
+          }
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        },
+        "backoffLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activeDeadlineSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "successfulJobsHistoryLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failedJobsHistoryLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "config": {
+          "type": "object",
+          "description": "Environment variables rendered into the backup ConfigMap.",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "properties": {
+            "S3_BUCKET": {
+              "type": "string"
+            },
+            "S3_PREFIX": {
+              "type": "string"
+            },
+            "S3_WAL_PREFIX": {
+              "type": "string"
+            },
+            "AWS_DEFAULT_REGION": {
+              "type": "string"
+            },
+            "BACKUP_RETENTION_DAYS": {
+              "type": "string"
+            },
+            "RESTORE_JOBS": {
+              "type": "string"
+            }
+          }
+        },
+        "securityContext": {
+          "$ref": "#/definitions/containerSecurityContext"
+        },
+        "resources": {
+          "$ref": "#/definitions/resources"
+        }
+      }
+    },
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "minReplicas",
+        "maxReplicas",
+        "targetCPUUtilizationPercentage",
+        "targetMemoryUtilizationPercentage"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "targetCPUUtilizationPercentage": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            {
+              "const": ""
+            }
+          ]
+        },
+        "targetMemoryUtilizationPercentage": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            {
+              "const": ""
+            }
+          ]
+        }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "minAvailable"],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minAvailable": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      }
+    },
+    "serviceMonitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "interval", "scrapeTimeout", "labels"],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "interval": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scrapeTimeout": {
+          "type": "string",
+          "minLength": 1
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "namespace",
+        "appSelector",
+        "backendSelector",
+        "backendPort",
+        "ingressNamespaces",
+        "additionalIngress",
+        "dnsNamespace",
+        "dnsPort",
+        "database",
+        "redis",
+        "egress"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "appSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "backendSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "backendPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "ingressNamespaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalIngress": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "dnsNamespace": {
+          "type": "string"
+        },
+        "dnsPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "database": {
+          "$ref": "#/definitions/networkEndpoint"
+        },
+        "redis": {
+          "$ref": "#/definitions/networkEndpoint"
+        },
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["except", "additional"],
+          "properties": {
+            "except": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additional": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "containerSecurityContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowPrivilegeEscalation", "runAsNonRoot", "runAsUser", "capabilities"],
+      "properties": {
+        "allowPrivilegeEscalation": {
+          "type": "boolean"
+        },
+        "runAsNonRoot": {
+          "type": "boolean"
+        },
+        "runAsUser": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "capabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["drop"],
+          "properties": {
+            "drop": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "initialDelaySeconds",
+        "periodSeconds",
+        "timeoutSeconds",
+        "failureThreshold"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "initialDelaySeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "periodSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "failureThreshold": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "resourceList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpu": {
+          "type": ["string", "number"]
+        },
+        "memory": {
+          "type": ["string", "number"]
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "limits"],
+      "properties": {
+        "requests": {
+          "$ref": "#/definitions/resourceList"
+        },
+        "limits": {
+          "$ref": "#/definitions/resourceList"
+        }
+      }
+    },
+    "celeryWorker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "replicaCount", "concurrency", "queue", "resources"],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "replicaCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "concurrency": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "queue": {
+          "type": "string",
+          "minLength": 1
+        },
+        "maxTasksPerChild": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "resources": {
+          "$ref": "#/definitions/resources"
+        }
+      }
+    },
+    "networkEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "port", "cidr"],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "cidr": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

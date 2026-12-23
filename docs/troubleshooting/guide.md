@@ -141,6 +141,70 @@ Containers must be on the same bridge network. If using `docker-compose.yml`:
 
 ---
 
+### 2.5 Soroban Contract WasmVm InvalidAction Error
+
+#### Symptom:
+
+Deploying or invoking a compiled Soroban contract (for example `soroscan_core.wasm`) fails with:
+
+```text
+WasmVm InvalidAction
+```
+
+The error message gives no indication of the build mismatch.
+
+#### Cause:
+
+On **Rust 1.82 and later**, compiling a Soroban contract for the legacy `wasm32-unknown-unknown` target causes `rustc`
+to emit WebAssembly features that the Soroban host VM rejects for that target. Because `soroban-contracts/` pins Rust
+`1.85.0` via `soroban-contracts/rust-toolchain.toml`, building with `wasm32-unknown-unknown` produces a WASM binary
+that compiles cleanly but fails at deploy or invoke time with `WasmVm InvalidAction`.
+
+#### Solution:
+
+1. Add the `wasm32v1-none` compilation target (if `soroban-contracts/rust-toolchain.toml` has not installed it already):
+
+   ```bash
+   rustup target add wasm32v1-none
+   ```
+
+1. Rebuild the contract from `soroban-contracts/soroscan_core/` using `--target wasm32v1-none`:
+
+   ```bash
+   cargo build --target wasm32v1-none --release
+   ```
+
+1. Deploy (and optionally optimize) the binary written to `target/wasm32v1-none/release/`:
+
+   ```bash
+   target/wasm32v1-none/release/soroscan_core.wasm
+   ```
+
+   If an older `target/wasm32-unknown-unknown/release/soroscan_core.wasm` file exists locally, do not deploy it.
+
+#### How to Check the Target in Use:
+
+Run these checks from `soroban-contracts/soroscan_core/` to verify which toolchain, target, and artifact are being used:
+
+```bash
+# Confirm the active toolchain, compiler version, and installed targets
+rustup show active-toolchain
+rustc --version
+rustup target list --installed
+
+# Check whether CARGO_BUILD_TARGET overrides the target in your shell
+echo "${CARGO_BUILD_TARGET:-<unset>}"
+
+# Confirm which target directory contains your built .wasm artifacts
+ls -la target/wasm32v1-none/release/*.wasm target/wasm32-unknown-unknown/release/*.wasm
+```
+
+Also inspect `soroban-contracts/rust-toolchain.toml` and `soroban-contracts/soroscan_core/.cargo/config.toml` to confirm
+no local override sets `wasm32-unknown-unknown`. In this repository, `.cargo/config.toml` only configures
+`[resolver] incompatible-rust-versions = "fallback"`.
+
+---
+
 ## 3. Development Workflow Issues
 
 ### 3.1 Hot Reload Not Working

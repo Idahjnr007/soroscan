@@ -20,7 +20,9 @@ maintains per-contract event counters and recent-event buffers.
 > **Wasm target:** build with `--target wasm32v1-none`. On Rust 1.82 and later,
 > targeting `wasm32-unknown-unknown` produces a contract that fails at runtime
 > with `WasmVm InvalidAction`. The pinned toolchain file installs the correct
-> target for you.
+> target for you. See the
+> [Troubleshooting Guide](../../docs/troubleshooting/guide.md#25-soroban-contract-wasmvm-invalidaction-error)
+> for details and how to verify your active target.
 
 ---
 
@@ -104,7 +106,7 @@ it via `stellar network add`. To configure it manually:
 
 ```bash
 stellar network add testnet \
-  --rpc-url https://soroban-testnet.stellar.org \
+  --rpc-url [https://soroban-testnet.stellar.org](https://soroban-testnet.stellar.org) \
   --network-passphrase "Test SDF Network ; September 2015"
 ```
 
@@ -174,6 +176,7 @@ stellar contract invoke \
 ## Related
 
 - [Soroban Contracts README](../README.md) — workspace-level build and test overview
+- [Troubleshooting: `WasmVm InvalidAction`](../../docs/troubleshooting/guide.md#25-soroban-contract-wasmvm-invalidaction-error) — cause, fix, and target verification for Rust 1.82+ builds
 - [SoroScan Django Backend](../../django-backend/) — ingestion layer and API
 - [Stellar CLI documentation](https://developers.stellar.org/docs/tools/stellar-cli)
 - [Soroban SDK documentation](https://developers.stellar.org/docs/smart-contracts)

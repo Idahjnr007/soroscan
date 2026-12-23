@@ -125,7 +125,9 @@ celery:
 backup:
   enabled: true
   schedule: "0 2 * * *"
-  image: your-registry/soroscan-pg-backup:latest
+  image:
+    repository: your-registry/soroscan-pg-backup
+    tag: v1.0.0
   config:
     S3_BUCKET: "soroscan-backups"
     S3_PREFIX: "pg-backups"

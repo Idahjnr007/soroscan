@@ -4,6 +4,9 @@ metadata:
   name: soroscan-config
   namespace: soroscan
 data:
+  # Public browser origin, also supplied when building the frontend image.
+  NEXT_PUBLIC_API_URL: "http://soroscan.example.com"
+
   # Django settings
   DEBUG: "False"
   ALLOWED_HOSTS: "*"  # Override with specific domains in production

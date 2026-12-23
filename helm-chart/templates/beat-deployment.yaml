@@ -46,6 +46,7 @@ spec:
             - beat
             - --loglevel=info
             - --pidfile=/tmp/celerybeat.pid
+            - --schedule=/tmp/celerybeat-schedule
           workingDir: /app
           envFrom:
             - configMapRef:
@@ -59,7 +60,11 @@ spec:
           volumeMounts:
             - name: beat-schedule
               mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
       volumes:
+        - name: logs
+          emptyDir: {}
         - name: beat-schedule
           emptyDir: {}
 {{- end }}
