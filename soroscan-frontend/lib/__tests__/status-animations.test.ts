@@ -109,6 +109,13 @@ describe("status animation utilities", () => {
         animationDuration: "4500ms",
       });
     });
+
+    it("respects a custom duration of zero", () => {
+      expect(getAnimationStyles("heartbeat", "normal", 0)).toEqual({
+        "--animation-duration": "0ms",
+        animationDuration: "0ms",
+      });
+    });
   });
 
   describe("AnimationManager", () => {
@@ -187,12 +194,27 @@ describe("status animation utilities", () => {
       expect(result.current.animationClasses).toBe("status-pulse-healthy");
     });
 
-    it("uses the context intensity and disables animation for reduced motion", () => {
-      const { result } = renderHook(() =>
+    it("honors explicit intensity with and without context", () => {
+      const noContextHook = renderHook(() =>
+        useStatusAnimation("healthy", "urgent")
+      );
+      expect(noContextHook.result.current.animationClasses)
+        .toBe("status-pulse-healthy-urgent");
+
+      const contextHook = renderHook(() =>
         useStatusAnimation("healthy", "urgent", "contract-list")
       );
+      expect(contextHook.result.current.animationClasses)
+        .toBe("status-pulse-healthy-urgent contract-list");
+      expect(contextHook.result.current.animationStyles).toEqual({
+        "--animation-duration": `${ANIMATION_TIMINGS.healthy.urgent}ms`,
+        animationDuration: `${ANIMATION_TIMINGS.healthy.urgent}ms`,
+      });
 
-      expect(result.current.animationClasses)
+      const contextDefaultHook = renderHook(() =>
+        useStatusAnimation("healthy", undefined, "contract-list")
+      );
+      expect(contextDefaultHook.result.current.animationClasses)
         .toBe("status-pulse-healthy-subtle contract-list");
 
       setReducedMotion(true);
@@ -202,6 +224,12 @@ describe("status animation utilities", () => {
 
       expect(reducedMotionHook.result.current.animationClasses).toBe("");
       expect(reducedMotionHook.result.current.animationStyles).toEqual({});
+    });
+
+    it("does not expose the unused isVisible property", () => {
+      const { result } = renderHook(() => useStatusAnimation("healthy"));
+
+      expect(result.current).not.toHaveProperty("isVisible");
     });
   });
 });

@@ -144,7 +144,7 @@ export function getAnimationStyles(
     return {};
   }
 
-  const duration = customDuration || ANIMATION_TIMINGS[type]?.[intensity] || 2000;
+  const duration = customDuration ?? ANIMATION_TIMINGS[type]?.[intensity] ?? 2000;
 
   return {
     "--animation-duration": `${duration}ms`,
@@ -227,11 +227,13 @@ export class AnimationManager {
  */
 export function useStatusAnimation(
   type: AnimationType,
-  intensity: AnimationIntensity = "normal",
+  intensity?: AnimationIntensity,
   context?: AnimationContext
 ) {
   const [isPaused, setIsPaused] = React.useState(false);
   const elementRef = React.useRef<HTMLElement>(null);
+  const effectiveIntensity =
+    intensity ?? (context ? ANIMATION_CONTEXTS[context].intensity : "normal");
 
   React.useEffect(() => {
     const element = elementRef.current;
@@ -252,29 +254,22 @@ export function useStatusAnimation(
       return "";
     }
 
-    const contextConfig = context ? ANIMATION_CONTEXTS[context] : { intensity: "normal" as const };
-    const effectiveIntensity = contextConfig.intensity || intensity;
-
     return getAnimationClasses(type, effectiveIntensity, context);
-  }, [type, intensity, context, isPaused]);
+  }, [type, effectiveIntensity, context, isPaused]);
 
   const animationStyles = React.useMemo(() => {
     if (AnimationManager.shouldReduceMotion() || isPaused) {
       return {};
     }
 
-    const contextConfig = context ? ANIMATION_CONTEXTS[context] : { intensity: "normal" as const };
-    const effectiveIntensity = contextConfig.intensity || intensity;
-
     return getAnimationStyles(type, effectiveIntensity);
-  }, [type, intensity, context, isPaused]);
+  }, [type, effectiveIntensity, isPaused]);
 
   return {
     elementRef,
     animationClasses,
     animationStyles,
     badgeClasses: STATUS_BADGE_STYLES[type],
-    isVisible: true,
     isPaused,
     pauseAnimation: () => setIsPaused(true),
     resumeAnimation: () => setIsPaused(false),
