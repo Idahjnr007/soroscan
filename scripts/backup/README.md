@@ -30,10 +30,13 @@ kubectl patch secret soroscan-secrets -n soroscan \
   --type=merge \
   -p '{"stringData":{"AWS_ACCESS_KEY_ID":"...","AWS_SECRET_ACCESS_KEY":"..."}}'
 
-# Build and push the backup image
-docker build -t soroscan/pg-backup:latest scripts/backup/
-docker push soroscan/pg-backup:latest
+# Build and push the backup image with an immutable version tag
+BACKUP_IMAGE_TAG="$(git describe --tags --always)"
+docker build -t "soroscan/pg-backup:${BACKUP_IMAGE_TAG}" scripts/backup/
+docker push "soroscan/pg-backup:${BACKUP_IMAGE_TAG}"
 
+# The Helm chart pins backup.image.repository and backup.image.tag. When the
+# tag is empty it defaults to .Chart.AppVersion, so set both to a published tag.
 # Deploy the CronJob
 kubectl apply -f k8s/backup-cronjob.yaml
 ```

@@ -5,6 +5,7 @@ import os
 import tempfile
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -212,11 +213,24 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TIME_LIMIT = 600
 CELERY_TASK_SOFT_TIME_LIMIT = 540
 CELERY_BEAT_SCHEDULE = {}  # Disabled in tests — tasks run eagerly
-REDIS_URL = "redis://localhost:6379/0"
+
+
+def _worker_redis_url(base_url: str) -> str:
+    """Isolate Redis logical DBs across pytest-xdist workers (gw0 -> DB 1, ...)."""
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "")
+    if worker.startswith("gw") and worker[2:].isdigit():
+        # Default Redis exposes DBs 0-15; reserve DB 0 for non-xdist runs.
+        db_index = (int(worker[2:]) % 15) + 1
+        parsed = urlsplit(base_url)
+        return urlunsplit(parsed._replace(path=f"/{db_index}"))
+    return base_url
+
+
+REDIS_URL = _worker_redis_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
 
 # Stellar / Soroban Configuration
 # The Soroban E2E workflow points these at a local quickstart node.
-SOROBAN_RPC_URL = os.environ.get("SOROBAN_RPC_URL", "https://soroban-testnet.stellar.org")
+SOROBAN_RPC_URL = os.environ.get("SOROBAN_RPC_URL", "[https://soroban-testnet.stellar.org](https://soroban-testnet.stellar.org)")
 STELLAR_NETWORK_PASSPHRASE = os.environ.get(
     "STELLAR_NETWORK_PASSPHRASE", "Test SDF Network ; September 2015"
 )

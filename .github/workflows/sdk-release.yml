@@ -3,7 +3,10 @@
 # Python SDK (issue #133): bump sdk/python/pyproject.toml version, then tag:
 #   git tag sdk-python-v0.2.0 && git push origin sdk-python-v0.2.0
 #
-# TypeScript SDK (issue #1725): bump sdk/typescript/package.json version, then tag:
+# TypeScript SDK (issue #1725): before tagging, bump sdk/typescript/package.json
+# and move the corresponding Unreleased notes into a dated version section in
+# sdk/typescript/CHANGELOG.md. The npm package includes that file. This workflow
+# does not create a GitHub release or generate a separate release description.
 #   git tag sdk-typescript-v0.2.0 && git push origin sdk-typescript-v0.2.0
 # Requires an NPM_TOKEN repository secret (npm automation token with publish
 # rights to the @soroscan scope). Packages are published with npm provenance.

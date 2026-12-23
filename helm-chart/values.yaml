@@ -18,9 +18,12 @@ serviceAccount:
 podAnnotations: {}
 podSecurityContext:
   fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
 
 securityContext:
   allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
   runAsNonRoot: true
   runAsUser: 1000
   capabilities:
@@ -163,7 +166,9 @@ celery:
 backup:
   enabled: false
   schedule: "0 2 * * *"
-  image: soroscan/pg-backup:latest
+  image:
+    repository: soroscan/pg-backup
+    tag: ""
   pullPolicy: IfNotPresent
   backoffLimit: 1
   activeDeadlineSeconds: 3600
@@ -178,6 +183,7 @@ backup:
     RESTORE_JOBS: "4"
   securityContext:
     allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
     runAsNonRoot: true
     runAsUser: 999
     capabilities:

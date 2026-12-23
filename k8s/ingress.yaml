@@ -36,10 +36,89 @@ spec:
     - host: soroscan.example.com  # Replace with your domain
       http:
         paths:
-          - path: /
+          # Longer Django prefixes take precedence over the dashboard.
+          - path: /api
             pathType: Prefix
             backend:
               service:
                 name: soroscan-backend
+                port:
+                  name: http
+          - path: /v1
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          - path: /graphql
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          - path: /ws
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          - path: /admin
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          - path: /static
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          - path: /health
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          - path: /ready
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          - path: /metrics
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          # ingress-nginx restricts underscores in Prefix paths.
+          - path: /_pact/provider-states
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          - path: /silk
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-backend
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: soroscan-frontend
                 port:
                   name: http
